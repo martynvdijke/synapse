@@ -1,3 +1,10 @@
+## [1.33.9](https://github.com/martynvdijke/synapse/compare/v1.33.8...v1.33.9) (2026-12-03)
+
+
+### Bug Fixes
+
+* **trmnl:** make the stats endpoint configurable ([8cb8a95](https://github.com/martynvdijke/synapse/commit/8cb8a95c2c078acfaec9427694b1ffa209a308f7))
+
 ## [1.33.8](https://github.com/martynvdijke/synapse/compare/v1.33.7...v1.33.8) (2026-12-02)
 
 ## [1.33.7](https://github.com/martynvdijke/synapse/compare/v1.33.6...v1.33.7) (2026-11-30)
