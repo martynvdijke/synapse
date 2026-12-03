@@ -6,8 +6,8 @@ static_data: ''
 polling_verb: get
 framework_version: latest
 serverless_language:
-polling_url: "https://<instance>/api/v1/trmnl/stats"
-polling_headers: "{\"Authorization\":\"Bearer <token>\"}"
+polling_url: "{{url}}/api/v1/trmnl/stats"
+polling_headers: ''
 polling_body: ''
 id: 443680
 oauth_enabled: 'false'
@@ -31,6 +31,12 @@ oauth_expiry_field_name: ''
 oauth_expiry_strategy: ''
 oauth_fixed_expiry_ms: ''
 custom_fields:
+- keyname: url
+  field_type: url
+  name: Address of the Synapse instance
+  description: The base URL of your Synapse server
+  placeholder: https://synapse.example.com
+  help_text: Please include the protocol (e.g. http or https)
 - keyname: bio
   name: About This Plugin
   category: entertainment
