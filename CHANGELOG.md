@@ -1,3 +1,10 @@
+## [1.33.10](https://github.com/martynvdijke/synapse/compare/v1.33.9...v1.33.10) (2026-12-04)
+
+
+### Bug Fixes
+
+* **deps:** update all non-major dependencies ([#103](https://github.com/martynvdijke/synapse/issues/103)) ([9e10761](https://github.com/martynvdijke/synapse/commit/9e107615663bb077666263e30df5ee01e566ea53))
+
 ## [1.33.9](https://github.com/martynvdijke/synapse/compare/v1.33.8...v1.33.9) (2026-12-03)
 
 
