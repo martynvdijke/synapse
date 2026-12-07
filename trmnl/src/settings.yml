@@ -39,9 +39,9 @@ custom_fields:
   help_text: Please include the protocol (e.g. http or https)
 - keyname: bio
   name: About This Plugin
-  category: entertainment
+  category: analytics
   field_type: author_bio
-  description: I am running a Synapse uptime monitoring instance, this pulls the stats into my trmnl.
+  description: "Monitor a self-hosted Synapse uptime service from your wall. The plugin summarises monitor health, response times, and recent incidents, with layouts for full, half, and quadrant screens. Point it at your Synapse base URL and it polls the public status API on a short interval. It is intended for homelabs and small teams that want an at-a-glance service health display without opening a full monitoring dashboard."
   github_url: https://github.com/martynvdijke/synapse
   learn_more_url: https://github.com/martynvdijke/synapse
   email_address: martyn@vandijke.xyz
