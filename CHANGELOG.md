@@ -1,3 +1,10 @@
+# [1.34.0](https://github.com/martynvdijke/synapse/compare/v1.33.11...v1.34.0) (2026-12-07)
+
+
+### Features
+
+* **trmnl:** polish plugin metadata and layout ([7dfe3d9](https://github.com/martynvdijke/synapse/commit/7dfe3d917a9440802f5baa65ce65cd962306a07b))
+
 ## [1.33.11](https://github.com/martynvdijke/synapse/compare/v1.33.10...v1.33.11) (2026-12-06)
 
 
