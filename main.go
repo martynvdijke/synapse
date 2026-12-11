@@ -43,7 +43,7 @@ import (
 	"synapse/internal/telemetry"
 )
 
-var version = "1.34.4"
+var version = "1.34.5"
 
 func generateSessionID() string {
 	id, err := db.GenerateSessionToken()

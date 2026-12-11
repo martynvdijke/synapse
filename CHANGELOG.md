@@ -1,3 +1,10 @@
+## [1.34.5](https://github.com/martynvdijke/synapse/compare/v1.34.4...v1.34.5) (2026-12-11)
+
+
+### Bug Fixes
+
+* **api:** bound TRMNL stats latency ([40a0c84](https://github.com/martynvdijke/synapse/commit/40a0c84b1ad10c7cf5bb1d3bdb096f82d46a3296))
+
 ## [1.34.4](https://github.com/martynvdijke/synapse/compare/v1.34.3...v1.34.4) (2026-12-11)
 
 ## [1.34.3](https://github.com/martynvdijke/synapse/compare/v1.34.2...v1.34.3) (2026-12-10)
