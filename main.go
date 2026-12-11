@@ -2319,9 +2319,18 @@ func (app *App) kumaMonitorCountWithContext(ctx context.Context, instances []kum
 func (app *App) TrmnlStats(c *gin.Context) {
 	s := app.settings()
 
+	// Keep the wall-display endpoint responsive even when Docker, NPM or Kuma
+	// upstreams are slow. Every live call below shares this short deadline and
+	// the response degrades to partial counts on timeout.
+	readDeadline := getEnvDuration("UPSTREAM_READ_DEADLINE", 2*time.Second)
+	ctx, cancel := context.WithTimeout(c.Request.Context(), readDeadline)
+	defer cancel()
+
+	instances := app.kumaSnapshot(ctx)
+
 	// Docker health
 	var dockerErr string
-	services, err := synclib.LoadServices(s.ComposePath)
+	services, err := synclib.GetDockerServicesWithStatus(ctx, s.ComposePath, instances)
 	dockerCount := 0
 	if err == nil {
 		dockerCount = len(services)
@@ -2330,11 +2339,10 @@ func (app *App) TrmnlStats(c *gin.Context) {
 	}
 
 	// NPM health
-	instances := app.kumaSnapshot(c.Request.Context())
 	npmClients, _ := app.npmRegistry.All()
 	npmCount := 0
 	npmErr := ""
-	npmProxies, npmFetchErr := synclib.GetNPMProxiesWithStatus(c.Request.Context(), npmClients, instances)
+	npmProxies, npmFetchErr := synclib.GetNPMProxiesWithStatus(ctx, npmClients, instances)
 	// Partial results are still served when only some instances fail.
 	npmCount = len(npmProxies)
 	if npmFetchErr != nil {
@@ -2368,7 +2376,7 @@ func (app *App) TrmnlStats(c *gin.Context) {
 		}
 	}
 
-	monitorCount, up := app.kumaMonitorCount(instances)
+	monitorCount, up := app.kumaMonitorCountWithContext(ctx, instances)
 
 	lastDocker, _ := app.database.GetLatestSyncRun("docker")
 	lastNPM, _ := app.database.GetLatestSyncRun("npm")
