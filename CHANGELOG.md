@@ -1,3 +1,10 @@
+## [1.34.6](https://github.com/martynvdijke/synapse/compare/v1.34.5...v1.34.6) (2026-12-12)
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/mattn/go-sqlite3 to v1.14.54 ([#109](https://github.com/martynvdijke/synapse/issues/109)) ([1f70249](https://github.com/martynvdijke/synapse/commit/1f70249a8e2a2c5a64846a6aa8094595b571ee6c))
+
 ## [1.34.5](https://github.com/martynvdijke/synapse/compare/v1.34.4...v1.34.5) (2026-12-11)
 
 
