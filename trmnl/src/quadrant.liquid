@@ -3,16 +3,16 @@
     <div class="item">
       <div class="meta"></div>
       <div class="content">
-        <span class="label label--small lg:label--base">Monitors</span>
-        <span class="value value--large">{{ monitor_count }}</span>
+        <span class="label label--small lg:label--large">Monitors</span>
+        <span class="value value--large lg:value--xxxlarge">{{ monitor_count }}</span>
       </div>
     </div>
   </div>
   <div class="item">
     <div class="meta"></div>
     <div class="content">
-      <span class="label label--small lg:label--base">Status</span>
-      <span class="label">
+      <span class="label label--small lg:label--large">Status</span>
+      <span class="label lg:label--large">
         {% if up > 0 %}
           {{ up }} up / {{ down }} down
         {% else %}

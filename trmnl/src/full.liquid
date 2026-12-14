@@ -3,22 +3,22 @@
     <div class="item">
       <div class="meta"></div>
       <div class="content">
-        <span class="label label--small lg:label--base">Monitors</span>
-        <span class="value value--large lg:value--xxlarge">{{ monitor_count }}</span>
+        <span class="label label--small lg:label--large">Monitors</span>
+        <span class="value value--large lg:value--xxxlarge">{{ monitor_count }}</span>
       </div>
     </div>
     <div class="item">
       <div class="meta"></div>
       <div class="content">
-        <span class="label label--small lg:label--base">Services</span>
-        <span class="value value--large lg:value--xxlarge">{{ docker_count }}</span>
+        <span class="label label--small lg:label--large">Services</span>
+        <span class="value value--large lg:value--xxxlarge">{{ docker_count }}</span>
       </div>
     </div>
     <div class="item">
       <div class="meta"></div>
       <div class="content">
-        <span class="label label--small lg:label--base">Proxies</span>
-        <span class="value value--large lg:value--xxlarge">{{ npm_count }}</span>
+        <span class="label label--small lg:label--large">Proxies</span>
+        <span class="value value--large lg:value--xxxlarge">{{ npm_count }}</span>
       </div>
     </div>
   </div>
@@ -28,33 +28,33 @@
       <div class="item">
         <div class="meta"></div>
         <div class="content">
-          <span class="label label--small lg:label--base">Docker</span>
+          <span class="label label--small lg:label--large">Docker</span>
           {% if docker_ok %}
-            <span class="label label--success">OK</span>
+            <span class="label label--success lg:label--large">OK</span>
           {% else %}
-            <span class="label label--error">ERROR</span>
+            <span class="label label--error lg:label--large">ERROR</span>
           {% endif %}
         </div>
       </div>
       <div class="item">
         <div class="meta"></div>
         <div class="content">
-          <span class="label label--small lg:label--base">NPM</span>
+          <span class="label label--small lg:label--large">NPM</span>
           {% if npm_ok %}
-            <span class="label label--success">OK</span>
+            <span class="label label--success lg:label--large">OK</span>
           {% else %}
-            <span class="label label--error">ERROR</span>
+            <span class="label label--error lg:label--large">ERROR</span>
           {% endif %}
         </div>
       </div>
       <div class="item">
         <div class="meta"></div>
         <div class="content">
-          <span class="label label--small lg:label--base">Kuma</span>
+          <span class="label label--small lg:label--large">Kuma</span>
           {% if kuma_ok %}
-            <span class="label label--success">OK</span>
+            <span class="label label--success lg:label--large">OK</span>
           {% else %}
-            <span class="label label--error">ERROR</span>
+            <span class="label label--error lg:label--large">ERROR</span>
           {% endif %}
         </div>
       </div>
@@ -63,25 +63,25 @@
       <div class="item">
         <div class="meta"></div>
         <div class="content">
-          <span class="label label--small lg:label--base">Up</span>
-          <span class="value lg:value--xlarge">{{ up }}</span>
+          <span class="label label--small lg:label--large">Up</span>
+          <span class="value lg:value--xxlarge">{{ up }}</span>
         </div>
       </div>
       <div class="item">
         <div class="meta"></div>
         <div class="content">
-          <span class="label label--small lg:label--base">Down</span>
-          <span class="value lg:value--xlarge">{{ down }}</span>
+          <span class="label label--small lg:label--large">Down</span>
+          <span class="value lg:value--xxlarge">{{ down }}</span>
         </div>
       </div>
       <div class="item">
         <div class="meta"></div>
         <div class="content">
-          <span class="label label--small lg:label--base">Sync</span>
+          <span class="label label--small lg:label--large">Sync</span>
           {% if running %}
-            <span class="label label--warning">RUNNING</span>
+            <span class="label label--warning lg:label--large">RUNNING</span>
           {% else %}
-            <span class="label">IDLE</span>
+            <span class="label lg:label--large">IDLE</span>
           {% endif %}
         </div>
       </div>
@@ -90,22 +90,22 @@
       <div class="item">
         <div class="meta"></div>
         <div class="content">
-          <span class="label label--small lg:label--base">Last Docker sync</span>
+          <span class="label label--small lg:label--large">Last Docker sync</span>
           {% if last_docker %}
-            <span class="label">{{ last_docker.started_at }}</span>
+            <span class="label lg:label--large">{{ last_docker.started_at }}</span>
           {% else %}
-            <span class="label">Never</span>
+            <span class="label lg:label--large">Never</span>
           {% endif %}
         </div>
       </div>
       <div class="item">
         <div class="meta"></div>
         <div class="content">
-          <span class="label label--small lg:label--base">Last NPM sync</span>
+          <span class="label label--small lg:label--large">Last NPM sync</span>
           {% if last_npm %}
-            <span class="label">{{ last_npm.started_at }}</span>
+            <span class="label lg:label--large">{{ last_npm.started_at }}</span>
           {% else %}
-            <span class="label">Never</span>
+            <span class="label lg:label--large">Never</span>
           {% endif %}
         </div>
       </div>
