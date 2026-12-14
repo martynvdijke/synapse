@@ -1,3 +1,10 @@
+## [1.34.9](https://github.com/martynvdijke/synapse/compare/v1.34.8...v1.34.9) (2026-12-14)
+
+
+### Bug Fixes
+
+* **trmnl:** X label and value steps for Synapse ([0ec4c70](https://github.com/martynvdijke/synapse/commit/0ec4c7036cc6d033ef62972085b599c01de90a26))
+
 ## [1.34.8](https://github.com/martynvdijke/synapse/compare/v1.34.7...v1.34.8) (2026-12-14)
 
 
