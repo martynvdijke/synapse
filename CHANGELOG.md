@@ -1,3 +1,10 @@
+## [1.34.8](https://github.com/martynvdijke/synapse/compare/v1.34.7...v1.34.8) (2026-12-14)
+
+
+### Bug Fixes
+
+* **trmnl:** captions as labels, layout wrappers and X sizing ([251155d](https://github.com/martynvdijke/synapse/commit/251155d755bee8a2f34c31275c9e6cf5ba671c53))
+
 ## [1.34.7](https://github.com/martynvdijke/synapse/compare/v1.34.6...v1.34.7) (2026-12-14)
 
 ## [1.34.6](https://github.com/martynvdijke/synapse/compare/v1.34.5...v1.34.6) (2026-12-12)
