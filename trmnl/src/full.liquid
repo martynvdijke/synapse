@@ -1,21 +1,24 @@
 <div class="layout layout--col layout--stretch gap">
   <div class="grid grid--cols-3 gap">
     <div class="item">
-      <div class="meta">Monitors</div>
+      <div class="meta"></div>
       <div class="content">
-        <span class="value value--large">{{ monitor_count }}</span>
+        <span class="label label--small lg:label--base">Monitors</span>
+        <span class="value value--large lg:value--xxlarge">{{ monitor_count }}</span>
       </div>
     </div>
     <div class="item">
-      <div class="meta">Services</div>
+      <div class="meta"></div>
       <div class="content">
-        <span class="value value--large">{{ docker_count }}</span>
+        <span class="label label--small lg:label--base">Services</span>
+        <span class="value value--large lg:value--xxlarge">{{ docker_count }}</span>
       </div>
     </div>
     <div class="item">
-      <div class="meta">Proxies</div>
+      <div class="meta"></div>
       <div class="content">
-        <span class="value value--large">{{ npm_count }}</span>
+        <span class="label label--small lg:label--base">Proxies</span>
+        <span class="value value--large lg:value--xxlarge">{{ npm_count }}</span>
       </div>
     </div>
   </div>
@@ -23,8 +26,9 @@
   <div class="grid grid--cols-3 gap">
     <div class="col col--start gap">
       <div class="item">
-        <div class="meta">Docker</div>
+        <div class="meta"></div>
         <div class="content">
+          <span class="label label--small lg:label--base">Docker</span>
           {% if docker_ok %}
             <span class="label label--success">OK</span>
           {% else %}
@@ -33,8 +37,9 @@
         </div>
       </div>
       <div class="item">
-        <div class="meta">NPM</div>
+        <div class="meta"></div>
         <div class="content">
+          <span class="label label--small lg:label--base">NPM</span>
           {% if npm_ok %}
             <span class="label label--success">OK</span>
           {% else %}
@@ -43,8 +48,9 @@
         </div>
       </div>
       <div class="item">
-        <div class="meta">Kuma</div>
+        <div class="meta"></div>
         <div class="content">
+          <span class="label label--small lg:label--base">Kuma</span>
           {% if kuma_ok %}
             <span class="label label--success">OK</span>
           {% else %}
@@ -55,20 +61,23 @@
     </div>
     <div class="col col--start gap">
       <div class="item">
-        <div class="meta">Up</div>
+        <div class="meta"></div>
         <div class="content">
-          <span class="value">{{ up }}</span>
+          <span class="label label--small lg:label--base">Up</span>
+          <span class="value lg:value--xlarge">{{ up }}</span>
         </div>
       </div>
       <div class="item">
-        <div class="meta">Down</div>
+        <div class="meta"></div>
         <div class="content">
-          <span class="value">{{ down }}</span>
+          <span class="label label--small lg:label--base">Down</span>
+          <span class="value lg:value--xlarge">{{ down }}</span>
         </div>
       </div>
       <div class="item">
-        <div class="meta">Sync</div>
+        <div class="meta"></div>
         <div class="content">
+          <span class="label label--small lg:label--base">Sync</span>
           {% if running %}
             <span class="label label--warning">RUNNING</span>
           {% else %}
@@ -79,8 +88,9 @@
     </div>
     <div class="col col--start gap">
       <div class="item">
-        <div class="meta">Last Docker sync</div>
+        <div class="meta"></div>
         <div class="content">
+          <span class="label label--small lg:label--base">Last Docker sync</span>
           {% if last_docker %}
             <span class="label">{{ last_docker.started_at }}</span>
           {% else %}
@@ -89,8 +99,9 @@
         </div>
       </div>
       <div class="item">
-        <div class="meta">Last NPM sync</div>
+        <div class="meta"></div>
         <div class="content">
+          <span class="label label--small lg:label--base">Last NPM sync</span>
           {% if last_npm %}
             <span class="label">{{ last_npm.started_at }}</span>
           {% else %}
