@@ -1,3 +1,5 @@
+## [1.34.7](https://github.com/martynvdijke/synapse/compare/v1.34.6...v1.34.7) (2026-12-14)
+
 ## [1.34.6](https://github.com/martynvdijke/synapse/compare/v1.34.5...v1.34.6) (2026-12-12)
 
 
