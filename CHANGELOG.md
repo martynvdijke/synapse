@@ -1,3 +1,10 @@
+# [1.35.0](https://github.com/martynvdijke/synapse/compare/v1.34.11...v1.35.0) (2026-12-15)
+
+
+### Features
+
+* **ui:** add docker retry, hash tabs and custom modals ([dff29cb](https://github.com/martynvdijke/synapse/commit/dff29cb508a39a1f8bd64010acbdc7d9f3ebc296))
+
 ## [1.34.11](https://github.com/martynvdijke/synapse/compare/v1.34.10...v1.34.11) (2026-12-15)
 
 ## [1.34.10](https://github.com/martynvdijke/synapse/compare/v1.34.9...v1.34.10) (2026-12-14)
