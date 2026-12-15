@@ -2,6 +2,7 @@
 import type { KumaInstanceJSON, NPMInstanceJSON, AutheliaInstanceJSON, SettingsResponse, APIToken } from './types';
 import { esc, apiFetch, getJSON } from './api';
 import { toast } from './toast';
+import { showConfirmModal, showSecretModal } from './modal';
 
 export function loadSettings(): void {
     getJSON<SettingsResponse>('/api/settings').then(function(s) {
@@ -158,7 +159,7 @@ export function createToken(): void {
     apiFetch('/api/tokens', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: name }) })
         .then(function(r) { if (!r.ok) throw new Error('Create failed'); return r.json() as Promise<{token: string}>; })
         .then(function(d) {
-            alert('Store this token now — it will not be shown again:\n\n' + d.token);
+            showSecretModal('New API Token', 'Store this token now — it will not be shown again:', d.token);
             (document.getElementById('s-token-name') as HTMLInputElement).value = '';
             loadTokens();
         })
@@ -166,22 +167,26 @@ export function createToken(): void {
 }
 
 export function revokeToken(id: number): void {
-    if (!confirm('Revoke this API token? It will stop working immediately.')) return;
-    apiFetch('/api/tokens/' + id + '/revoke', { method: 'POST' })
-        .then(function(r) { if (!r.ok) throw new Error('Revoke failed'); return r.json(); })
-        .then(function() { toast('Token revoked', 'success'); loadTokens(); })
-        .catch(function(err: unknown) { if (err instanceof Error && err.message === 'not authenticated') return; toast('Failed to revoke token', 'error'); });
+    showConfirmModal('Revoke this API token? It will stop working immediately.', 'Revoke').then(function(ok) {
+        if (!ok) return;
+        apiFetch('/api/tokens/' + id + '/revoke', { method: 'POST' })
+            .then(function(r) { if (!r.ok) throw new Error('Revoke failed'); return r.json(); })
+            .then(function() { toast('Token revoked', 'success'); loadTokens(); })
+            .catch(function(err: unknown) { if (err instanceof Error && err.message === 'not authenticated') return; toast('Failed to revoke token', 'error'); });
+    });
 }
 
 export function rotateToken(id: number): void {
-    if (!confirm('Rotate this API token? The current secret will stop working immediately.')) return;
-    apiFetch('/api/tokens/' + id + '/rotate', { method: 'POST' })
-        .then(function(r) { if (!r.ok) throw new Error('Rotate failed'); return r.json() as Promise<{token: string}>; })
-        .then(function(d) {
-            alert('New token — store it now, it will not be shown again:\n\n' + d.token);
-            loadTokens();
-        })
-        .catch(function(err: unknown) { if (err instanceof Error && err.message === 'not authenticated') return; toast('Failed to rotate token', 'error'); });
+    showConfirmModal('Rotate this API token? The current secret will stop working immediately.', 'Rotate').then(function(ok) {
+        if (!ok) return;
+        apiFetch('/api/tokens/' + id + '/rotate', { method: 'POST' })
+            .then(function(r) { if (!r.ok) throw new Error('Rotate failed'); return r.json() as Promise<{token: string}>; })
+            .then(function(d) {
+                showSecretModal('New API Token', 'The old token is no longer valid. Store this token now — it will not be shown again:', d.token);
+                loadTokens();
+            })
+            .catch(function(err: unknown) { if (err instanceof Error && err.message === 'not authenticated') return; toast('Failed to rotate token', 'error'); });
+    });
 }
 
 export function copyTrmnlUrl(btn: HTMLElement): void {
@@ -506,11 +511,13 @@ function makeInstanceCrud<T extends { id: number; name: string; enabled: boolean
     }
 
     function remove(id: number, name: string): void {
-        if (!confirm(cfg.deleteConfirm(name))) return;
-        apiFetch(cfg.endpoint + '/' + id, { method: 'DELETE' })
-            .then(function(r) { if (!r.ok) throw new Error('Delete failed'); return r.json(); })
-            .then(function() { toast('Instance deleted', 'success'); load(); })
-            .catch(function(err: unknown) { if (err instanceof Error && err.message === 'not authenticated') return; toast('Failed to delete instance', 'error'); });
+        showConfirmModal(cfg.deleteConfirm(name), 'Delete').then(function(ok) {
+            if (!ok) return;
+            apiFetch(cfg.endpoint + '/' + id, { method: 'DELETE' })
+                .then(function(r) { if (!r.ok) throw new Error('Delete failed'); return r.json(); })
+                .then(function() { toast('Instance deleted', 'success'); load(); })
+                .catch(function(err: unknown) { if (err instanceof Error && err.message === 'not authenticated') return; toast('Failed to delete instance', 'error'); });
+        });
     }
 
     function test(id: number): void {
@@ -645,4 +652,3 @@ export function loadNotifyMissing(): void {
             el2.innerHTML = '<span class="text-danger">Failed to load missing items</span>';
         });
 }
-

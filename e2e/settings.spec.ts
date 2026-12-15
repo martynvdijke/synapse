@@ -127,10 +127,12 @@ test.describe('Settings tab', () => {
       }
     });
 
-    // Click first Delete button
-    page.on('dialog', dialog => dialog.accept());
+    // Click first Delete button and confirm in the custom modal
     const deleteBtn = page.locator('#npm-instances-list button:has-text("Delete")').first();
     await deleteBtn.click();
+    await page.waitForSelector('#confirm-modal.show', { timeout: 5000 });
+    await page.click('#confirm-modal-ok');
+    await page.waitForSelector('#confirm-modal', { state: 'hidden', timeout: 5000 });
   });
 
   test('settings form saves compose path correctly', async ({ page }) => {
@@ -268,8 +270,10 @@ test.describe('Settings — Kuma instances', () => {
       (resp) => resp.url().includes('/api/kuma-instances/1') && resp.request().method() === 'DELETE'
     );
 
-    page.on('dialog', (dialog) => dialog.accept());
     await page.click('#kuma-instances-list button:has-text("Delete")');
+    await page.waitForSelector('#confirm-modal.show', { timeout: 5000 });
+    await page.click('#confirm-modal-ok');
+    await page.waitForSelector('#confirm-modal', { state: 'hidden', timeout: 5000 });
 
     const response = await deletePromise;
     expect(response.status()).toBe(200);

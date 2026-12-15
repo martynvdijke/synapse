@@ -1,12 +1,18 @@
 // Log viewer tab logic
 import type { LogEntry, LogFilters } from './types';
-import { esc, apiFetch, emptyRow, loadingRow } from './api';
+import { esc, apiFetch, emptyRow, loadingRow, copyText } from './api';
 import { toast } from './toast';
 
 var logsOffset = 0;
 var logsLimit = 200;
 var logsSSE: EventSource | null = null;
 var logsLoaded = false;
+// Entries currently shown in the table (for Copy/Download JSON).
+var logsCache: LogEntry[] = [];
+
+export function getLogsJSON(): string {
+    return JSON.stringify(logsCache, null, 2);
+}
 
 export function isLogsLoaded(): boolean { return logsLoaded; }
 
@@ -75,10 +81,33 @@ export function setupLogFilters(): void {
         logSearchDebounce = setTimeout(function() { if (logsLoaded) loadLogs(false); }, 300);
     });
     document.getElementById('btn-log-refresh')!.addEventListener('click', function() { loadLogs(false); });
+    // Hide clears the table for now; Refresh (or reopening the tab) loads again.
     document.getElementById('btn-log-clear')!.addEventListener('click', function() {
-        document.getElementById('logs-tbody')!.innerHTML = emptyRow(6, 'No log entries yet');
+        document.getElementById('logs-tbody')!.innerHTML = emptyRow(6, 'No log entries shown — click Refresh to load again');
         logsOffset = 0;
         logsLoaded = false;
+        logsCache = [];
+    });
+    document.getElementById('btn-log-copy')!.addEventListener('click', function() {
+        if (!logsCache.length) { toast('No logs to copy', 'info'); return; }
+        copyText(getLogsJSON()).then(function() {
+            toast('Logs copied as JSON', 'success');
+        }).catch(function() {
+            toast('Failed to copy logs', 'error');
+        });
+    });
+    document.getElementById('btn-log-download')!.addEventListener('click', function() {
+        if (!logsCache.length) { toast('No logs to download', 'info'); return; }
+        var blob = new Blob([getLogsJSON()], { type: 'application/json' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = 'synapse-logs.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        toast('Logs downloaded', 'success');
     });
     document.getElementById('btn-log-load-more')!.addEventListener('click', function() { loadLogs(true); });
 }
@@ -103,10 +132,12 @@ export function loadLogs(append: boolean): void {
             var ib = tbody.querySelector('#log-load-more-row');
             if (ib) ib.insertAdjacentHTML('beforebegin', html);
             else tbody.insertAdjacentHTML('beforeend', html);
+            logsCache = logsCache.concat(entries);
         } else {
             tbody.innerHTML = entries.length
                 ? entries.map(function(e) { return renderLogRow(e, true); }).join('')
                 : emptyRow(6, 'No log entries yet');
+            logsCache = entries.slice();
         }
         var loadMore = document.getElementById('log-load-more-area');
         if (loadMore) loadMore.style.display = entries.length < logsLimit ? 'none' : '';
@@ -123,6 +154,7 @@ export function connectLogSSE(): void {
         logsSSE.onmessage = function(e: MessageEvent) {
             retryDelay = 1000;
             var entry: LogEntry = JSON.parse(e.data);
+            logsCache.unshift(entry);
             var tbody = document.getElementById('logs-tbody')!;
             var newRow = renderLogRow(entry, true);
             tbody.insertAdjacentHTML('afterbegin', newRow);
@@ -142,4 +174,3 @@ export function connectLogSSE(): void {
     }
     connect();
 }
-

@@ -77,12 +77,20 @@ export function renderDockerServices(services: (ServiceInfo & ApiErrorBody)[], l
 }
 
 export function loadDockerServices(): void {
-    document.getElementById('docker-tbody')!.innerHTML = loadingRow(7);
-    var svcReq = apiFetch('/api/services').then(function(r){return r.json() as Promise<(ServiceInfo & ApiErrorBody)[]>;});
+    var tbody = document.getElementById('docker-tbody')!;
+    tbody.innerHTML = loadingRow(7);
+    var svcReq = apiFetch('/api/services').then(function(r){
+        if (!r.ok) throw new Error('Failed to load Docker services');
+        return r.json() as Promise<(ServiceInfo & ApiErrorBody)[]>;
+    });
     var linkReq = apiFetch('/api/service-links').then(function(r){return r.ok ? r.json() as Promise<ServiceLink[]> : Promise.resolve([] as ServiceLink[]);});
     var covReq = apiFetch('/api/authelia/coverage').then(function(r){return r.ok ? r.json() as Promise<AutheliaCoverageResponse> : Promise.resolve(null as AutheliaCoverageResponse | null);});
     Promise.all([svcReq, linkReq, covReq]).then(function(res: [(ServiceInfo & ApiErrorBody)[], ServiceLink[], AutheliaCoverageResponse | null]) {
         renderDockerServices(res[0], res[1], res[2]);
+    }).catch(function(err: unknown) {
+        if (err instanceof Error && err.message === 'not authenticated') return;
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-3">Failed to load Docker services. '
+            + '<button type="button" class="btn btn-outline-secondary btn-sm ms-2" data-action="retry-docker">Retry</button></td></tr>';
     });
 }
 

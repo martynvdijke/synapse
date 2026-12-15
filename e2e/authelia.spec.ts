@@ -380,9 +380,11 @@ test.describe('Settings — Authelia instances', () => {
       (resp) => resp.url().includes('/api/authelia-instances/1') && resp.request().method() === 'DELETE'
     );
 
-    // Accept confirm dialog and click Delete
-    page.on('dialog', (dialog) => dialog.accept());
+    // Confirm in the custom modal and click Delete
     await page.click('#authelia-instances-list .btn-outline-danger');
+    await page.waitForSelector('#confirm-modal.show', { timeout: 5000 });
+    await page.click('#confirm-modal-ok');
+    await page.waitForSelector('#confirm-modal', { state: 'hidden', timeout: 5000 });
 
     // Verify DELETE was called
     const response = await deletePromise;

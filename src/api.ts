@@ -73,6 +73,33 @@ export function getJSON<T>(url: string): Promise<T> {
     return apiFetch(url).then(function(r) { return r.json() as Promise<T>; });
 }
 
+// copyText writes text to the clipboard, falling back to a hidden textarea
+// when the async Clipboard API is unavailable (e.g. plain HTTP origins).
+export function copyText(text: string): Promise<void> {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).catch(function() {
+            fallbackCopy(text);
+        });
+    }
+    fallbackCopy(text);
+    return Promise.resolve();
+}
+
+function fallbackCopy(text: string): void {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+        document.execCommand('copy');
+    } finally {
+        ta.remove();
+    }
+}
+
 export function esc(s: string): string {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
@@ -236,4 +263,3 @@ export function getAutheliaCoverage(): Promise<Response> {
 export function getAutheliaInstances(): Promise<Response> {
     return apiFetch('/api/authelia-instances');
 }
-

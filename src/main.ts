@@ -11,6 +11,7 @@ import { loadHistory, loadEvents, runReconcile } from './history';
 import { setupLinkEditorListeners } from './linkEditor';
 import { installActions } from './actions';
 import { apiFetch, logout } from './api';
+import { showConfirmModal } from './modal';
 import { loadSettings, saveSettings, loadKumaInstances, showKumaInstanceForm, hideKumaInstanceForm, saveKumaInstance, loadNPMInstances, showNPMInstanceForm, hideNPMInstanceForm, saveNPMInstance, loadAutheliaInstances, showAutheliaInstanceForm, hideAutheliaInstanceForm, saveAutheliaInstance } from './settings';
 import { loadAutheliaInstanceSelector, loadAutheliaDashboard, loadAutheliaStatus, loadAutheliaAlerts, loadAutheliaTempAccess, resolveAlert, revokeTempAccess, runAutheliaSync, onInstanceSelectorChange } from './authelia';
 import { loadAlertRules, loadIncidents, saveAlertRule, resetAlertRuleForm } from './alerts';
@@ -26,38 +27,7 @@ setupLinkEditorListeners();
 setupMonitorEditListeners();
 initEink();
 
-// ─── Confirmation Modal ───────────────────────────────────────
-function showConfirmModal(message: string, okText?: string): Promise<boolean> {
-    return new Promise(function(resolve) {
-        var modalEl = document.getElementById('confirm-modal') as HTMLElement;
-        var bodyEl = document.getElementById('confirm-modal-body')!;
-        var okBtn = document.getElementById('confirm-modal-ok')!;
-        var cancelBtn = document.getElementById('confirm-modal-cancel')!;
-
-        bodyEl.textContent = message;
-        if (okText) okBtn.textContent = okText;
-        else okBtn.textContent = 'Confirm';
-
-        var modal = new bootstrap.Modal(modalEl);
-        modal.show();
-
-        function cleanup() {
-            modal.hide();
-            okBtn.removeEventListener('click', onOk);
-            cancelBtn.removeEventListener('click', onCancel);
-            modalEl.removeEventListener('hidden.bs.modal', onHide);
-        }
-        function onOk() { cleanup(); resolve(true); }
-        function onCancel() { cleanup(); resolve(false); }
-        function onHide() { cleanup(); resolve(false); }
-
-        okBtn.addEventListener('click', onOk);
-        cancelBtn.addEventListener('click', onCancel);
-        modalEl.addEventListener('hidden.bs.modal', onHide);
-    });
-}
-
-// Event listeners
+// ─── Event listeners
 document.getElementById('btn-docker')!.addEventListener('click', function() {
     showConfirmModal('Start Docker Compose sync?', 'Start Sync').then(function(ok) {
         if (ok) startSync('docker');
@@ -167,9 +137,34 @@ function setupTabPanel(target: string): void {
         if (isActive) pane.focus({ preventScroll: true });
     }
 }
+// Tab state is reflected in the URL hash (#tab-...) so a reload or shared
+// link restores the same tab.
+function tabButtonForHash(hash: string): HTMLElement | null {
+    if (!hash || hash.indexOf('#tab-') !== 0) return null;
+    var btn = document.getElementById('tab-btn-' + hash.slice(5)) as HTMLElement | null;
+    if (!btn) return null;
+    var li = btn.closest('li');
+    if (li && li.classList.contains('d-none')) return null;
+    return btn;
+}
+
+function showTabButton(btn: HTMLElement): void {
+    if (btn.classList.contains('active')) return;
+    var tab = bootstrap.Tab.getInstance(btn) || new bootstrap.Tab(btn);
+    tab.show();
+}
+
+function restoreTabFromHash(): void {
+    var btn = tabButtonForHash(window.location.hash);
+    if (btn) showTabButton(btn);
+}
+
 document.querySelectorAll('[data-bs-toggle="tab"]').forEach(function(tab) {
     tab.addEventListener('shown.bs.tab', function(e: Event) {
         var target = (e.target as HTMLElement).getAttribute('data-bs-target')!;
+        if (window.location.hash !== target) {
+            try { history.replaceState(null, '', target); } catch { window.location.hash = target; }
+        }
         setupTabPanel(target);
         if (target === '#tab-docker') loadDockerServices();
         else if (target === '#tab-npm') loadNPMProxies();
@@ -217,6 +212,14 @@ document.querySelector('.nav-tabs')!.addEventListener('keydown', function(e) {
     tabs[newIdx].focus();
     if (tabs[newIdx] !== document.activeElement) tabs[newIdx].click();
 });
+
+window.addEventListener('hashchange', function() {
+    var btn = tabButtonForHash(window.location.hash);
+    if (btn) showTabButton(btn);
+});
+
+// Initial load — restore the tab named in the URL hash, if any.
+restoreTabFromHash();
 
 // Initial load — refreshAll() calls loadStatus() (which fetches /api/status
 // and /api/authelia/status) once, avoiding a duplicate status round trip.

@@ -1,6 +1,6 @@
 import { loadEvents } from './history';
 import { openLinkEditorByIndex } from './linkEditor';
-import { toggleDockerDetail } from './docker';
+import { toggleDockerDetail, loadDockerServices } from './docker';
 import { toggleNPMProxyDetail } from './npm';
 import { resumeKumaMonitorAction, pauseKumaMonitorAction, openMonitorEdit, loadMonitorStats } from './kuma';
 import { createToken, addNotifyChannel, notifyTest, loadNotifyMissing, copyTrmnlUrl, rotateToken, revokeToken, removeNotifyChannel, showKumaInstanceForm, testKumaInstance, deleteKumaInstance, showNPMInstanceForm, testNPMInstance, deleteNPMInstance, showAutheliaInstanceForm, testAutheliaInstance, deleteAutheliaInstance } from './settings';
@@ -37,6 +37,7 @@ const ACTIONS: Record<string, (el: HTMLElement) => void> = {
     'switch-tab': el => { const b = document.getElementById(el.dataset.tab || ''); if (b) b.click(); },
     'open-link-editor': el => openLinkEditorByIndex(Number(el.dataset.idx)),
     'toggle-docker-detail': el => toggleDockerDetail(el),
+    'retry-docker': () => loadDockerServices(),
     'toggle-npm-proxy-detail': el => toggleNPMProxyDetail(el),
     'resume-kuma-monitor': el => resumeKumaMonitorAction(Number(el.dataset.kumaId), Number(el.dataset.instanceId)),
     'pause-kuma-monitor': el => pauseKumaMonitorAction(Number(el.dataset.kumaId), Number(el.dataset.instanceId)),

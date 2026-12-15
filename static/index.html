@@ -412,12 +412,15 @@
                             <div class="card card-body bg-light p-2">
                                 <div class="row g-1">
                                     <div class="col-md-4">
+                                        <label class="visually-hidden" for="ta-ip">IP address</label>
                                         <input class="form-control form-control-sm" id="ta-ip" placeholder="IP address">
                                     </div>
                                     <div class="col-md-4">
+                                        <label class="visually-hidden" for="ta-reason">Reason</label>
                                         <input class="form-control form-control-sm" id="ta-reason" placeholder="Reason">
                                     </div>
                                     <div class="col-md-3">
+                                        <label class="visually-hidden" for="ta-duration">Duration</label>
                                         <input class="form-control form-control-sm" id="ta-duration" placeholder="Duration (e.g. 24h, 7d)">
                                     </div>
                                     <div class="col-md-1">
@@ -539,8 +542,8 @@
         <div class="tab-pane fade" id="tab-logs" role="tabpanel" aria-labelledby="tab-btn-logs">
             <div class="bg-white rounded shadow-sm p-3 mb-3">
                 <div class="row g-2 align-items-end mb-2">
-                    <div class="col-md-3">
-                        <label class="form-label mb-0 small">Level</label>
+                    <div class="col-md-2">
+                        <label class="form-label mb-0 small" for="log-filter-level">Level</label>
                         <select class="form-select form-select-sm" id="log-filter-level">
                             <option value="">All Levels</option>
                             <option value="debug">DEBUG</option>
@@ -550,7 +553,7 @@
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <label class="form-label mb-0 small">Source</label>
+                        <label class="form-label mb-0 small" for="log-filter-source">Source</label>
                         <select class="form-select form-select-sm" id="log-filter-source">
                             <option value="">All Sources</option>
                             <option value="app">app</option>
@@ -561,7 +564,7 @@
                         </select>
                     </div>
                     <div class="col-md-2">
-                        <label class="form-label mb-0 small">Error Kind</label>
+                        <label class="form-label mb-0 small" for="log-filter-error-kind">Error Kind</label>
                         <select class="form-select form-select-sm" id="log-filter-error-kind">
                             <option value="">All Errors</option>
                             <option value="auth">Auth</option>
@@ -571,13 +574,15 @@
                             <option value="not_found">Not Found</option>
                         </select>
                     </div>
-                    <div class="col-md-4">
-                        <label class="form-label mb-0 small">Search</label>
+                    <div class="col-md-3">
+                        <label class="form-label mb-0 small" for="log-filter-search">Search</label>
                         <input class="form-control form-control-sm" id="log-filter-search" placeholder="Search messages...">
                     </div>
-                    <div class="col-md-2 d-flex gap-1">
-                        <button class="btn btn-outline-secondary btn-sm flex-grow-1" id="btn-log-refresh">Refresh</button>
-                        <button class="btn btn-outline-danger btn-sm" id="btn-log-clear">Clear</button>
+                    <div class="col-md-3 d-flex gap-1 flex-wrap">
+                        <button class="btn btn-outline-secondary btn-sm" id="btn-log-refresh">Refresh</button>
+                        <button class="btn btn-outline-secondary btn-sm" id="btn-log-copy" title="Copy displayed entries as JSON">Copy JSON</button>
+                        <button class="btn btn-outline-secondary btn-sm" id="btn-log-download" title="Download displayed entries as JSON">Download JSON</button>
+                        <button class="btn btn-outline-danger btn-sm" id="btn-log-clear" title="Hide entries in this view; Refresh or reopening the tab loads them again">Hide</button>
                     </div>
                 </div>
                 <div class="table-responsive" style="max-height:600px; overflow-y:auto;">
@@ -1246,6 +1251,30 @@
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" id="confirm-modal-cancel">Cancel</button>
                 <button type="button" class="btn btn-primary" id="confirm-modal-ok">Confirm</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- One-time secret modal (API tokens) -->
+<div class="modal fade" id="secret-modal" tabindex="-1" aria-labelledby="secret-modal-title" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="secret-modal-title">New API Token</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p id="secret-modal-message" class="mb-2"></p>
+                <div class="input-group">
+                    <label class="visually-hidden" for="secret-modal-value">Secret value</label>
+                    <input type="text" class="form-control" id="secret-modal-value" readonly autocomplete="off">
+                    <button type="button" class="btn btn-outline-secondary" id="secret-modal-copy">Copy</button>
+                </div>
+                <div class="form-text">Store this value now — it will not be shown again.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Close</button>
             </div>
         </div>
     </div>
