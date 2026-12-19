@@ -1,3 +1,10 @@
+## [1.35.3](https://github.com/martynvdijke/synapse/compare/v1.35.2...v1.35.3) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/gin-contrib/gzip to v1.2.11 ([#116](https://github.com/martynvdijke/synapse/issues/116)) ([1c9020f](https://github.com/martynvdijke/synapse/commit/1c9020f8da27e7a0d29b9270c4bea0c594588b12))
+
 ## [1.35.2](https://github.com/martynvdijke/synapse/compare/v1.35.1...v1.35.2) (2026-12-17)
 
 ## [1.35.1](https://github.com/martynvdijke/synapse/compare/v1.35.0...v1.35.1) (2026-12-16)
