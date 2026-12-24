@@ -1,3 +1,15 @@
+# [1.36.0](https://github.com/martynvdijke/synapse/compare/v1.35.4...v1.36.0) (2026-12-24)
+
+
+### Bug Fixes
+
+* **test:** use setOnEvent in kuma socketio test to avoid race ([f6bb096](https://github.com/martynvdijke/synapse/commit/f6bb096e85b3a8bdbc52137018a5dd6506d3832c))
+
+
+### Features
+
+* **ui:** overhaul dashboard and auth experience ([b8c8f1c](https://github.com/martynvdijke/synapse/commit/b8c8f1cc0d5c308f5a05ea82cd72113a137454a2))
+
 ## [1.35.4](https://github.com/martynvdijke/synapse/compare/v1.35.3...v1.35.4) (2026-12-21)
 
 ## [1.35.3](https://github.com/martynvdijke/synapse/compare/v1.35.2...v1.35.3) (2026-12-19)
