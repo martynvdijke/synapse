@@ -1,3 +1,10 @@
+# [1.37.0](https://github.com/martynvdijke/synapse/compare/v1.36.1...v1.37.0) (2026-12-24)
+
+
+### Features
+
+* **mcp:** add read-only MCP server ([#119](https://github.com/martynvdijke/synapse/issues/119)) ([7006ec4](https://github.com/martynvdijke/synapse/commit/7006ec4ae8f5efd661f4b2213146e2b0178faee0))
+
 ## [1.36.1](https://github.com/martynvdijke/synapse/compare/v1.36.0...v1.36.1) (2026-12-24)
 
 # [1.36.0](https://github.com/martynvdijke/synapse/compare/v1.35.4...v1.36.0) (2026-12-24)
