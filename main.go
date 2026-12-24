@@ -628,6 +628,10 @@ func main() {
 	r.POST("/api/login", app.HandleLogin)
 	app.registerOIDCRoutes(r)
 
+	// Read-only MCP server (Streamable HTTP, JSON-RPC 2.0). Bearer-token
+	// only and deliberately outside the session/OIDC/CSRF middleware chain.
+	app.registerMCPRoute(r)
+
 	// Public v1 API group. TRMNL devices poll /trmnl/stats without a session;
 	// the handler performs its own token verification.
 	apiV1 := r.Group("/api/v1")

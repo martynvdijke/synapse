@@ -1019,6 +1019,9 @@ func setupRouter(app *App) *gin.Engine {
 	r.POST("/api/login", app.HandleLogin)
 	app.registerOIDCRoutes(r)
 
+	// Read-only MCP server (Streamable HTTP, bearer token only).
+	app.registerMCPRoute(r)
+
 	apiV1 := r.Group("/api/v1")
 	{
 		apiV1.GET("/trmnl/stats", app.TrmnlStats)
