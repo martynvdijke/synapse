@@ -411,7 +411,7 @@ function makeInstanceCrud<T extends { id: number; name: string; enabled: boolean
     function render(instances: T[]): void {
         var listEl = document.getElementById(cfg.listId)!;
         if (!instances.length) {
-            listEl.innerHTML = '<div class="text-center text-muted py-3">' + cfg.emptyMsg + '</div>';
+            listEl.innerHTML = '<div class="instance-empty text-center text-muted py-3">' + cfg.emptyMsg + '</div>';
             return;
         }
         var html = '';
@@ -420,12 +420,14 @@ function makeInstanceCrud<T extends { id: number; name: string; enabled: boolean
                 ? '<span class="badge bg-success">Enabled</span>'
                 : '<span class="badge bg-secondary">Disabled</span>';
             var extra = cfg.extraBadges ? cfg.extraBadges(inst) : '';
-            html += '<div class="card card-body bg-light p-2 mb-2 d-flex flex-row align-items-center justify-content-between">'
-                + '<div class="flex-grow-1">'
-                + '<div class="fw-semibold">' + esc(inst.name) + ' ' + enabledBadge + ' ' + extra + '</div>'
-                + '<div class="small text-muted">' + cfg.subtitle(inst) + '</div>'
+            var initial = (inst.name || '?').trim().charAt(0).toUpperCase();
+            html += '<div class="card instance-card mb-2">'
+                + '<span class="instance-avatar" aria-hidden="true">' + esc(initial) + '</span>'
+                + '<div class="instance-info flex-grow-1">'
+                + '<div class="instance-name fw-semibold">' + esc(inst.name) + ' ' + enabledBadge + ' ' + extra + '</div>'
+                + '<div class="small text-muted instance-sub">' + cfg.subtitle(inst) + '</div>'
                 + '</div>'
-                + '<div class="d-flex gap-1">'
+                + '<div class="instance-actions d-flex gap-1">'
                 + '<button type="button" class="btn btn-outline-secondary btn-sm" data-action="edit-' + cfg.action + '-instance" data-id="' + inst.id + '">Edit</button>'
                 + '<button type="button" class="btn btn-outline-info btn-sm" data-action="test-' + cfg.action + '-instance" data-id="' + inst.id + '">Test</button>'
                 + '<button type="button" class="btn btn-outline-danger btn-sm" data-action="delete-' + cfg.action + '-instance" data-id="' + inst.id + '" data-name="' + esc(inst.name).replace(/"/g, "&quot;") + '">Delete</button>'

@@ -57,6 +57,13 @@ export function loadAutheliaDashboard(): void {
     loadAutheliaTempAccess();
 }
 
+function setAutheliaConfigured(configured: boolean): void {
+    var pane = document.getElementById('tab-authelia');
+    if (pane) pane.setAttribute('data-authelia-configured', configured ? 'true' : 'false');
+    var details = document.getElementById('authelia-detail-grid');
+    if (details) details.classList.toggle('d-none', !configured);
+}
+
 export function loadAutheliaStatus(): void {
     var qs = getInstanceQueryParam();
     apiFetch('/api/authelia/status' + qs).then(function(r){return r.json() as Promise<AutheliaStatusResponse>;}).then(function(d) {
@@ -64,16 +71,23 @@ export function loadAutheliaStatus(): void {
             document.getElementById('auth-domain-count')!.textContent = '—';
             document.getElementById('auth-coverage')!.textContent = '—';
             document.getElementById('auth-open-alerts')!.textContent = '—';
-            document.getElementById('auth-coverage-tbody')!.innerHTML = emptyRow(4, 'Authelia not configured. Set config path in Settings.');
+            setAutheliaConfigured(false);
+            document.getElementById('auth-coverage-tbody')!.innerHTML = '<tr><td colspan="4" class="empty-state auth-empty-cell">'
+                + '<div class="auth-empty-title">Authelia not configured</div>'
+                + '<p class="small text-muted mb-3">Add an Authelia instance in Settings to compare NPM proxy hosts against your access rules.</p>'
+                + '<button type="button" class="btn btn-outline-primary btn-sm" data-action="switch-tab" data-tab="tab-btn-settings">Open Settings</button>'
+                + '</td></tr>';
             return;
         }
         if (d.error) {
             document.getElementById('auth-domain-count')!.textContent = '\u26A0';
             document.getElementById('auth-coverage')!.textContent = '\u26A0';
             document.getElementById('auth-open-alerts')!.textContent = '\u26A0';
+            setAutheliaConfigured(true);
             document.getElementById('auth-coverage-tbody')!.innerHTML = emptyRow(4, 'Error loading config: ' + esc(d.error));
             return;
         }
+        setAutheliaConfigured(true);
 
         document.getElementById('auth-domain-count')!.textContent = '' + (d.domains ? d.domains.length : 0);
 
@@ -211,4 +225,3 @@ export function runAutheliaSync(dryRun: boolean): void {
         .catch(function(err: unknown) { if (err instanceof Error && err.message === 'not authenticated') return; toast('Sync failed', 'error'); })
         .finally(function() { btn.disabled = false; btn.innerHTML = orig; });
 }
-

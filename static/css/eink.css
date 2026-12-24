@@ -10,7 +10,8 @@ html.eink-mode body {
 html.eink-mode .text-muted { color: #333333 !important; opacity: 1 !important; }
 
 html.eink-mode .login-card,
-html.eink-mode .setup-card {
+html.eink-mode .setup-card,
+html.eink-mode .auth-card {
     background: #ffffff !important;
     border: 3px solid #000000 !important;
     border-radius: 0 !important;
@@ -53,6 +54,15 @@ html.eink-mode .btn {
 
 html.eink-mode .form-control { background: #ffffff !important; color: #000000 !important; }
 
+html.eink-mode .form-control::placeholder {
+    color: #3a3a3a !important;
+    opacity: 1 !important;
+}
+
+html.eink-mode .password-field .auth-input {
+    min-height: 52px !important;
+}
+
 html.eink-mode .btn-primary {
     background: #000000 !important;
     color: #ffffff !important;
@@ -62,4 +72,115 @@ html.eink-mode .btn-primary {
 html.eink-mode a {
     color: #000000 !important;
     text-decoration: underline !important;
+}
+
+/* --- Auth page additions --- */
+
+html.eink-mode .auth-card::before {
+    display: none !important;
+}
+
+html.eink-mode .brand-name,
+html.eink-mode .auth-heading h1,
+html.eink-mode .auth-subtitle,
+html.eink-mode .form-label,
+html.eink-mode .form-hint,
+html.eink-mode .auth-footnote,
+html.eink-mode .auth-divider,
+html.eink-mode .caps-hint {
+    color: #000000 !important;
+    opacity: 1 !important;
+}
+
+html.eink-mode .auth-chip {
+    color: #000000 !important;
+    background: #ffffff !important;
+    border: 2px solid #000000 !important;
+    border-radius: 0 !important;
+}
+
+html.eink-mode .brand-mark .logo-bg {
+    fill: #000000 !important;
+}
+
+html.eink-mode .brand-mark .logo-node {
+    fill: #ffffff !important;
+    stroke: #ffffff !important;
+    opacity: 1 !important;
+}
+
+html.eink-mode .brand-mark .logo-lines {
+    stroke: #ffffff !important;
+    opacity: 1 !important;
+}
+
+html.eink-mode .password-field .auth-input {
+    padding-right: 54px !important;
+}
+
+html.eink-mode .password-toggle {
+    width: 44px !important;
+    height: 44px !important;
+    color: #000000 !important;
+    background: #ffffff !important;
+    border: 2px solid #000000 !important;
+    border-radius: 0 !important;
+}
+
+html.eink-mode .password-toggle:hover,
+html.eink-mode .password-toggle:focus-visible {
+    color: #ffffff !important;
+    background: #000000 !important;
+    outline: 2px solid #000000 !important;
+    outline-offset: 2px;
+}
+
+html.eink-mode .form-control.is-invalid {
+    background: #ffffff !important;
+    border-color: #000000 !important;
+}
+
+html.eink-mode .auth-alert.alert {
+    border: 2px solid #000000 !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+}
+
+html.eink-mode .auth-alert::before,
+html.eink-mode .form-hint-error::before {
+    background: #000000 !important;
+    color: #ffffff !important;
+}
+
+html.eink-mode .auth-submit.btn.btn-primary,
+html.eink-mode .auth-submit.btn.btn-primary:hover:not(:disabled),
+html.eink-mode .auth-submit.btn.btn-primary:focus-visible {
+    background: #000000 !important;
+    color: #ffffff !important;
+    border: 2px solid #000000 !important;
+    border-radius: 0 !important;
+}
+
+html.eink-mode .auth-secondary.btn.btn-outline-primary,
+html.eink-mode .auth-secondary.btn.btn-outline-primary:hover,
+html.eink-mode .auth-secondary.btn.btn-outline-primary:focus-visible {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 2px solid #000000 !important;
+    border-radius: 0 !important;
+}
+
+html.eink-mode .auth-divider::before,
+html.eink-mode .auth-divider::after {
+    background: #000000 !important;
+}
+
+html.eink-mode .btn-spinner {
+    display: none !important;
+}
+
+html.eink-mode .form-hint-error,
+html.eink-mode .caps-hint {
+    color: #000000 !important;
 }

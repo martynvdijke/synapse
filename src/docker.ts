@@ -57,8 +57,8 @@ export function renderDockerServices(services: (ServiceInfo & ApiErrorBody)[], l
         }
         var cov = coverageByService[s.name];
         if (cov) {
-            if (cov.covered) linksHtml += '<span class="badge bg-success me-1" title="Authelia access rule: ' + esc(cov.policy) + '" style="cursor:pointer" data-action="switch-tab" data-tab="tab-btn-authelia">\uD83D\uDEE1 ' + esc(cov.policy) + '</span>';
-            else linksHtml += '<span class="badge bg-warning me-1" title="Authelia access rule missing" style="cursor:pointer" data-action="switch-tab" data-tab="tab-btn-authelia">\uD83D\uDEE1 missing</span>';
+            if (cov.covered) linksHtml += '<span class="badge bg-success me-1" title="Authelia access rule: ' + esc(cov.policy) + '" style="cursor:pointer" data-action="switch-tab" data-tab="tab-btn-authelia">\u2713 ' + esc(cov.policy) + '</span>';
+            else linksHtml += '<span class="badge bg-warning me-1" title="Authelia access rule missing" style="cursor:pointer" data-action="switch-tab" data-tab="tab-btn-authelia">\u2717 missing</span>';
         }
         if (!linksHtml) linksHtml = '<span class="text-muted me-1">\u2014</span>';
         linksHtml += '<button class="btn btn-sm btn-outline-primary" title="Link to NPM / Kuma" data-action="open-link-editor" data-idx="' + idx + '">Link</button>';

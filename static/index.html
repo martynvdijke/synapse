@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Synapse — Uptime Kuma Sync</title>
     <meta name="app-version" content="{{ .Version }}">
+    <meta name="color-scheme" content="light">
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="/dist/app.css" rel="stylesheet">
@@ -12,76 +13,115 @@
 <body>
 <a href="#main-content" class="skip-link">Skip to content</a>
 
-<nav class="navbar navbar-dark bg-dark px-4" aria-label="Main navigation">
-    <a href="/overview" class="navbar-brand mb-0 h1 text-decoration-none">Synapse</a>
-    <span class="text-light opacity-75 small">v{{ .Version }}</span>
-    <div class="ms-auto d-flex align-items-center gap-2">
-        <button type="button" class="btn btn-outline-light btn-sm position-relative" id="btn-notifications"
+<!-- Inline icon sprite (feather-style, stroke-based) -->
+<svg xmlns="http://www.w3.org/2000/svg" class="icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-brand" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.2"/><circle cx="18" cy="5.5" r="2.2"/><circle cx="18" cy="18.5" r="2.2"/><path d="M7 11l9-4.5M7 13l9 4.5"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
+    <symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></symbol>
+    <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/><polyline points="12 7 12 12 15 14"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
+    <symbol id="i-sync" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></symbol>
+</svg>
+
+<nav class="navbar navbar-dark bg-dark app-navbar px-3 px-lg-4" aria-label="Main navigation">
+    <div class="navbar-leading d-flex align-items-center gap-2">
+        <a href="/overview" class="navbar-brand mb-0 h1 text-decoration-none d-inline-flex align-items-center gap-2">
+            <span class="brand-mark" aria-hidden="true"><svg class="ic"><use href="#i-brand"></use></svg></span>
+            <span class="brand-text">Synapse</span>
+        </a>
+        <span class="version-chip" title="Synapse version">v{{ .Version }}</span>
+    </div>
+    <div class="navbar-actions ms-auto d-flex align-items-center gap-2">
+        <button type="button" class="btn btn-nav btn-icon position-relative" id="btn-notifications"
                 aria-label="Notifications" aria-haspopup="dialog" aria-controls="notifications-modal" title="Notifications">
-            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none"
-                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                <path d="M13.7 21a2 2 0 0 1-3.4 0"></path>
-            </svg>
+            <svg class="ic" aria-hidden="true"><use href="#i-bell"></use></svg>
             <span id="notification-badge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none">0</span>
         </button>
-        <a href="/overview" class="btn btn-outline-warning btn-sm">Board</a>
-        <button class="btn btn-outline-light btn-sm" id="btn-eink" title="Toggle e-ink mode">E-ink: Off</button>
-        <button class="btn btn-outline-light btn-sm" id="btn-logout">Logout</button>
+        <a href="/overview" class="btn btn-nav btn-nav-board">
+            <svg class="ic" aria-hidden="true"><use href="#i-board"></use></svg><span>Board</span>
+        </a>
+        <button type="button" class="btn btn-nav btn-icon" id="btn-global-refresh" aria-label="Refresh data" title="Refresh data">
+            <svg class="ic" aria-hidden="true"><use href="#i-refresh"></use></svg>
+        </button>
+        <button type="button" class="btn btn-nav" id="btn-eink" title="Toggle e-ink mode">E-ink: Off</button>
+        <button type="button" class="btn btn-nav" id="btn-logout" title="Log out">
+            <svg class="ic" aria-hidden="true"><use href="#i-logout"></use></svg><span>Logout</span>
+        </button>
     </div>
 </nav>
 
-<div class="container-fluid px-4" id="main-content">
-    <div class="row g-3 mb-4" aria-label="Service statistics">
-        <div class="col-md-3">
-            <div class="card stat-card border-0 shadow-sm" id="stat-docker-card" style="cursor:pointer" role="button" tabindex="0" aria-label="Docker services count — click to view services" title="Click to view Docker services">
-                <div class="card-body text-center py-3">
-                    <div class="text-muted small text-uppercase">Docker Services <span class="health-dot" id="health-docker" title="Connection health"></span></div>
-                    <div class="fs-2 fw-bold text-primary" id="stat-docker"><span class="skeleton skeleton-lg" style="width:50px">&nbsp;</span></div>
+<div class="container-fluid app-shell px-3 px-md-4" id="main-content">
+    <div class="stat-grid mb-4" aria-label="Service statistics">
+        <div class="card stat-card" id="stat-docker-card" role="button" tabindex="0" aria-label="Docker services count — click to view services" title="Click to view Docker services">
+            <div class="card-body stat-body">
+                <span class="stat-icon stat-icon--blue" aria-hidden="true"><svg class="ic"><use href="#i-box"></use></svg></span>
+                <div class="stat-text">
+                    <div class="stat-label text-uppercase text-muted">Docker Services <span class="health-dot" id="health-docker" title="Connection health"></span></div>
+                    <div class="stat-value fs-2 fw-bold text-primary" id="stat-docker"><span class="skeleton skeleton-lg" style="width:50px">&nbsp;</span></div>
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="card stat-card border-0 shadow-sm" aria-label="NPM hosts count">
-                <div class="card-body text-center py-3">
-                    <div class="text-muted small text-uppercase">NPM Hosts <span class="health-dot" id="health-npm" title="Connection health"></span></div>
-                    <div class="fs-2 fw-bold text-success" id="stat-npm"><span class="skeleton skeleton-lg" style="width:50px">&nbsp;</span></div>
+        <div class="card stat-card" aria-label="NPM hosts count">
+            <div class="card-body stat-body">
+                <span class="stat-icon stat-icon--sage" aria-hidden="true"><svg class="ic"><use href="#i-globe"></use></svg></span>
+                <div class="stat-text">
+                    <div class="stat-label text-uppercase text-muted">NPM Hosts <span class="health-dot" id="health-npm" title="Connection health"></span></div>
+                    <div class="stat-value fs-2 fw-bold text-success" id="stat-npm"><span class="skeleton skeleton-lg" style="width:50px">&nbsp;</span></div>
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="card stat-card border-0 shadow-sm" aria-label="Kuma monitors count">
-                <div class="card-body text-center py-3">
-                    <div class="text-muted small text-uppercase">Kuma Monitors <span class="health-dot" id="health-kuma" title="Connection health"></span></div>
-                    <div class="fs-2 fw-bold text-info" id="stat-monitors"><span class="skeleton skeleton-lg" style="width:50px">&nbsp;</span></div>
+        <div class="card stat-card" aria-label="Kuma monitors count">
+            <div class="card-body stat-body">
+                <span class="stat-icon stat-icon--sky" aria-hidden="true"><svg class="ic"><use href="#i-activity"></use></svg></span>
+                <div class="stat-text">
+                    <div class="stat-label text-uppercase text-muted">Kuma Monitors <span class="health-dot" id="health-kuma" title="Connection health"></span></div>
+                    <div class="stat-value fs-2 fw-bold text-info" id="stat-monitors"><span class="skeleton skeleton-lg" style="width:50px">&nbsp;</span></div>
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="card stat-card border-0 shadow-sm" aria-label="Sync status">
-                <div class="card-body text-center py-3">
-                    <div class="text-muted small text-uppercase">Status</div>
-                    <div class="fs-6 fw-semibold mt-2" id="stat-status">
+        <div class="card stat-card" aria-label="Sync status">
+            <div class="card-body stat-body">
+                <span class="stat-icon stat-icon--slate" aria-hidden="true"><svg class="ic"><use href="#i-clock"></use></svg></span>
+                <div class="stat-text">
+                    <div class="stat-label text-uppercase text-muted">Status</div>
+                    <div class="stat-value stat-value--text" id="stat-status">
                         <span class="skeleton skeleton-md" style="width:70px">&nbsp;</span>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="card stat-card border-0 shadow-sm" aria-label="Authelia status">
-                <div class="card-body text-center py-3">
-                    <div class="text-muted small text-uppercase">Authelia</div>
-                    <div class="fs-6 fw-semibold mt-2" id="stat-authelia">
+        <div class="card stat-card stat-card--clickable" id="stat-authelia-card" role="button" tabindex="0" aria-label="Authelia status — click to view Authelia" title="Click to view Authelia">
+            <div class="card-body stat-body">
+                <span class="stat-icon stat-icon--violet" aria-hidden="true"><svg class="ic"><use href="#i-shield"></use></svg></span>
+                <div class="stat-text">
+                    <div class="stat-label text-uppercase text-muted">Authelia</div>
+                    <div class="stat-value stat-value--text" id="stat-authelia">
                         <span class="skeleton skeleton-md" style="width:80px">&nbsp;</span>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
-            <div class="card stat-card border-0 shadow-sm" id="stat-alerts-card" style="cursor:pointer" role="button" tabindex="0" aria-label="Open alert incidents — click to view alerts" title="Click to view alert incidents">
-                <div class="card-body text-center py-3">
-                    <div class="text-muted small text-uppercase">Open Alerts</div>
-                    <div class="fs-6 fw-semibold mt-2" id="stat-alerts">
+        <div class="card stat-card stat-card--clickable" id="stat-alerts-card" role="button" tabindex="0" aria-label="Open alert incidents — click to view alerts" title="Click to view alert incidents">
+            <div class="card-body stat-body">
+                <span class="stat-icon stat-icon--coral" aria-hidden="true"><svg class="ic"><use href="#i-alert"></use></svg></span>
+                <div class="stat-text">
+                    <div class="stat-label text-uppercase text-muted">Open Alerts</div>
+                    <div class="stat-value stat-value--text" id="stat-alerts">
                         <span class="skeleton skeleton-md" style="width:70px">&nbsp;</span>
                     </div>
                 </div>
@@ -89,156 +129,207 @@
         </div>
     </div>
 
-    <div class="sync-section p-4 mb-3">
-        <div class="d-flex align-items-center justify-content-between mb-3">
-            <h5 class="mb-0 fw-semibold">Sync Controls</h5>
+    <section class="sync-section sync-bar mb-3" aria-label="Sync controls">
+        <div class="sync-bar-main">
+            <div class="sync-intro">
+                <h2 class="sync-title">Sync Controls</h2>
+                <p class="sync-sub">Pull Docker Compose services and NPM proxy hosts into Uptime Kuma. Live progress streams here while a sync runs.</p>
+            </div>
+            <div class="sync-meta">
+                <span class="freshness" title="Time since the dashboard last refreshed">
+                    <span class="freshness-dot" aria-hidden="true"></span><span id="last-updated">Updated just now</span>
+                </span>
+            </div>
             <div class="sync-btn-group d-flex gap-2">
-                <button class="btn btn-primary btn-sm" id="btn-docker">
-                    Sync Docker Compose
+                <button type="button" class="btn btn-primary btn-sm" id="btn-docker">
+                    <svg class="ic" aria-hidden="true"><use href="#i-sync"></use></svg><span>Sync Docker Compose</span>
                 </button>
-                <button class="btn btn-success btn-sm" id="btn-npm">
-                    Sync NPM Hosts
+                <button type="button" class="btn btn-success btn-sm" id="btn-npm">
+                    <svg class="ic" aria-hidden="true"><use href="#i-sync"></use></svg><span>Sync NPM Hosts</span>
                 </button>
             </div>
         </div>
 
         <div id="progress-area" aria-live="polite" aria-atomic="true">
-            <div class="d-flex align-items-center gap-2 mb-2">
-                <div class="flex-grow-1">
-                    <div class="progress">
-                        <div class="progress-bar progress-bar-striped progress-bar-animated"
-                             id="progress-bar" style="width: 0%"></div>
-                    </div>
-                </div>
-                <span class="small text-muted" id="progress-pct">0%</span>
-            </div>
-            <div class="d-flex justify-content-between">
-                <span class="small text-muted" id="progress-msg">Ready</span>
-                <span class="small">
-                    Added: <strong class="text-success" id="count-added">0</strong>
-                    &nbsp; Skipped: <strong class="text-warning" id="count-skipped">0</strong>
-                    &nbsp; Failed: <strong class="text-danger" id="count-failed">0</strong>
+            <div class="progress-head">
+                <span class="progress-msg" id="progress-msg">Ready</span>
+                <span class="progress-stats">
+                    <span class="progress-stat">Added <strong class="text-success" id="count-added">0</strong></span>
+                    <span class="progress-stat">Skipped <strong class="text-warning" id="count-skipped">0</strong></span>
+                    <span class="progress-stat">Failed <strong class="text-danger" id="count-failed">0</strong></span>
                 </span>
             </div>
+            <div class="progress-row">
+                <div class="progress flex-grow-1" role="progressbar" aria-label="Sync progress">
+                    <div class="progress-bar progress-bar-striped progress-bar-animated" id="progress-bar" style="width: 0%"></div>
+                </div>
+                <span class="progress-pct" id="progress-pct">0%</span>
+            </div>
         </div>
-    </div>
+    </section>
 
-    <ul class="nav nav-tabs mb-3" role="tablist" aria-label="Dashboard tabs">
+    <ul class="nav nav-tabs app-tabs mb-3" role="tablist" aria-label="Dashboard tabs">
         <li class="nav-item" role="presentation">
             <button class="nav-link active" id="tab-btn-docker" role="tab" aria-selected="true" aria-controls="tab-docker" tabindex="0" data-bs-toggle="tab" data-bs-target="#tab-docker" type="button">
-                Docker Compose
+                <svg class="ic" aria-hidden="true"><use href="#i-box"></use></svg>Docker Compose
             </button>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-btn-kuma" role="tab" aria-selected="false" aria-controls="tab-kuma" tabindex="-1" data-bs-toggle="tab" data-bs-target="#tab-kuma" type="button">
-                Uptime Kuma
+                <svg class="ic" aria-hidden="true"><use href="#i-activity"></use></svg>Uptime Kuma
             </button>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-btn-npm" role="tab" aria-selected="false" aria-controls="tab-npm" tabindex="-1" data-bs-toggle="tab" data-bs-target="#tab-npm" type="button">
-                NPM Hosts
+                <svg class="ic" aria-hidden="true"><use href="#i-globe"></use></svg>NPM Hosts
             </button>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-btn-history" role="tab" aria-selected="false" aria-controls="tab-history" tabindex="-1" data-bs-toggle="tab" data-bs-target="#tab-history" type="button">
-                Sync History
+                <svg class="ic" aria-hidden="true"><use href="#i-history"></use></svg>Sync History
             </button>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-btn-events" role="tab" aria-selected="false" aria-controls="tab-events" tabindex="-1" data-bs-toggle="tab" data-bs-target="#tab-events" type="button">
-                Events
+                <svg class="ic" aria-hidden="true"><use href="#i-zap"></use></svg>Events
             </button>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-btn-authelia" role="tab" aria-selected="false" aria-controls="tab-authelia" tabindex="-1" data-bs-toggle="tab" data-bs-target="#tab-authelia" type="button">
-                Authelia
+                <svg class="ic" aria-hidden="true"><use href="#i-shield"></use></svg>Authelia
             </button>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-btn-alerts" role="tab" aria-selected="false" aria-controls="tab-alerts" tabindex="-1" data-bs-toggle="tab" data-bs-target="#tab-alerts" type="button">
-                Alerts
+                <svg class="ic" aria-hidden="true"><use href="#i-bell"></use></svg>Alerts
             </button>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-btn-logs" role="tab" aria-selected="false" aria-controls="tab-logs" tabindex="-1" data-bs-toggle="tab" data-bs-target="#tab-logs" type="button">
-                Logs
+                <svg class="ic" aria-hidden="true"><use href="#i-list"></use></svg>Logs
             </button>
         </li>
         <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-btn-settings" role="tab" aria-selected="false" aria-controls="tab-settings" tabindex="-1" data-bs-toggle="tab" data-bs-target="#tab-settings" type="button">
-                Settings
+                <svg class="ic" aria-hidden="true"><use href="#i-sliders"></use></svg>Settings
             </button>
         </li>
     </ul>
 
     <div class="tab-content">
         <div class="tab-pane fade show active" id="tab-docker" role="tabpanel" aria-labelledby="tab-btn-docker">
-            <div class="card border-0 shadow-sm mb-3">
-                <div class="card-body py-2">
-                    <div class="d-flex align-items-center flex-wrap gap-2">
-                        <span class="small fw-semibold me-1">Reconcile:</span>
+            <section class="panel reconcile-panel mb-3" aria-label="Reconcile">
+                <div class="reconcile-row">
+                    <div class="reconcile-intro">
+                        <span class="mini-icon" aria-hidden="true"><svg class="ic"><use href="#i-zap"></use></svg></span>
+                        <div>
+                            <h2 class="panel-title-sm mb-0">Reconcile</h2>
+                            <p class="panel-sub mb-0">Compare Docker services with Uptime Kuma monitors and NPM proxy hosts.</p>
+                        </div>
+                    </div>
+                    <div class="reconcile-controls">
                         <div class="form-check form-check-inline mb-0">
                             <input class="form-check-input" type="checkbox" id="reconcile-dry-run" checked>
                             <label class="form-check-label" for="reconcile-dry-run">Dry run</label>
                         </div>
-                        <input class="form-control form-control-sm" type="text" id="reconcile-service" placeholder="Single service (optional)" style="max-width:220px">
-                        <button class="btn btn-outline-primary btn-sm" id="btn-reconcile">Run Reconcile</button>
-                        <span class="small text-muted" id="reconcile-result"></span>
+                        <input class="form-control form-control-sm reconcile-service" type="text" id="reconcile-service" placeholder="Single service (optional)" aria-label="Single service (optional)">
+                        <button type="button" class="btn btn-outline-primary btn-sm" id="btn-reconcile">
+                            <svg class="ic" aria-hidden="true"><use href="#i-sync"></use></svg><span>Run Reconcile</span>
+                        </button>
+                        <span class="small text-muted reconcile-result" id="reconcile-result"></span>
                     </div>
-                    <div id="reconcile-changes" aria-live="polite"></div>
                 </div>
-            </div>
-            <div class="table-responsive bg-white rounded shadow-sm">
-                <table class="table table-hover align-middle" aria-label="Docker services">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Service</th>
-                            <th>Container</th>
-                            <th>Image</th>
-                            <th>Type</th>
-                            <th>URL</th>
-                            <th>In Kuma</th>
-                            <th>Links</th>
-                        </tr>
-                    </thead>
-                    <tbody id="docker-tbody" aria-live="polite">
-                        <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:55%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:65%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:45%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:50%">&nbsp;</span></td></tr>
-                        <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:50%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:25%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:70%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:60%">&nbsp;</span></td></tr>
-                        <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:45%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:60%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:55%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:50%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:45%">&nbsp;</span></td></tr>
-                    </tbody>
-                </table>
-            </div>
+                <div id="reconcile-changes" aria-live="polite"></div>
+            </section>
+
+            <section class="panel table-panel" aria-labelledby="docker-panel-title">
+                <div class="panel-head">
+                    <div class="panel-heading">
+                        <h2 class="panel-title" id="docker-panel-title">Docker Compose Services</h2>
+                        <p class="panel-sub">Tap a row to inspect ports, environment and healthcheck details.</p>
+                    </div>
+                    <div class="panel-tools">
+                        <span class="count-chip"><strong data-filter-count="docker">—</strong>&nbsp;services</span>
+                        <div class="filter-field">
+                            <svg class="ic filter-icon" aria-hidden="true"><use href="#i-search"></use></svg>
+                            <input class="filter-input" type="text" data-table-filter="docker" placeholder="Filter services…" aria-label="Filter Docker services" autocomplete="off">
+                            <button type="button" class="filter-clear d-none" data-filter-clear="docker" aria-label="Clear filter">×</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="filter-empty d-none" data-filter-empty="docker">No services match this filter.</div>
+                <div class="table-responsive table-responsive--cards">
+                    <table class="table table-hover align-middle" aria-label="Docker services">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Service</th>
+                                <th>Container</th>
+                                <th>Image</th>
+                                <th>Type</th>
+                                <th>URL</th>
+                                <th>In Kuma</th>
+                                <th>Links</th>
+                            </tr>
+                        </thead>
+                        <tbody id="docker-tbody" aria-live="polite">
+                            <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:55%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:65%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:45%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:50%">&nbsp;</span></td></tr>
+                            <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:50%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:25%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:70%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:60%">&nbsp;</span></td></tr>
+                            <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:45%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:60%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:55%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:50%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:45%">&nbsp;</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
         </div>
 
         <div class="tab-pane fade" id="tab-kuma" role="tabpanel" aria-labelledby="tab-btn-kuma">
-            <div class="table-responsive bg-white rounded shadow-sm">
-                <table class="table table-hover align-middle" aria-label="Uptime Kuma monitors">
-                    <thead class="table-light">
-                        <tr>
-                            <th>ID</th>
-                            <th>Name</th>
-                            <th>Instance</th>
-                            <th>Type</th>
-                            <th>URL / Container</th>
-                            <th>Interval</th>
-                            <th>Retry</th>
-                            <th>Max Retries</th>
-                            <th>Tags</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody id="kuma-tbody" aria-live="polite">
-                        <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:50%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:60%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:45%">&nbsp;</span></td></tr>
-                        <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:45%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:25%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:65%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:25%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:25%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:25%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td></tr>
-                        <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:55%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:45%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:50%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:50%">&nbsp;</span></td></tr>
-                    </tbody>
-                </table>
-            </div>
+            <section class="panel table-panel" aria-labelledby="kuma-panel-title">
+                <div class="panel-head">
+                    <div class="panel-heading">
+                        <h2 class="panel-title" id="kuma-panel-title">Uptime Kuma Monitors</h2>
+                        <p class="panel-sub">Click a monitor to see live uptime, ping and certificate details.</p>
+                    </div>
+                    <div class="panel-tools">
+                        <span class="count-chip"><strong data-filter-count="kuma">—</strong>&nbsp;monitors</span>
+                        <div class="filter-field">
+                            <svg class="ic filter-icon" aria-hidden="true"><use href="#i-search"></use></svg>
+                            <input class="filter-input" type="text" data-table-filter="kuma" placeholder="Filter monitors…" aria-label="Filter Kuma monitors" autocomplete="off">
+                            <button type="button" class="filter-clear d-none" data-filter-clear="kuma" aria-label="Clear filter">×</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="filter-empty d-none" data-filter-empty="kuma">No monitors match this filter.</div>
+                <div class="table-responsive table-responsive--cards">
+                    <table class="table table-hover align-middle" aria-label="Uptime Kuma monitors">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Instance</th>
+                                <th>Type</th>
+                                <th>URL / Container</th>
+                                <th>Interval</th>
+                                <th>Retry</th>
+                                <th>Max Retries</th>
+                                <th>Tags</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="kuma-tbody" aria-live="polite">
+                            <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:50%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:60%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:45%">&nbsp;</span></td></tr>
+                            <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:45%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:25%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:65%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:25%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:25%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:25%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td></tr>
+                            <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:55%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:45%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:50%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:50%">&nbsp;</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
 
             <!-- Monitor detail stats panel (hidden by default) -->
-            <div id="monitor-detail-panel" class="card mt-3 d-none">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h6 id="monitor-detail-title" class="mb-0">Monitor Details</h6>
+            <div id="monitor-detail-panel" class="card panel detail-panel mt-3 d-none">
+                <div class="card-header panel-head detail-panel-head d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="mini-icon" aria-hidden="true"><svg class="ic"><use href="#i-activity"></use></svg></span>
+                        <h6 id="monitor-detail-title" class="mb-0 panel-title-sm">Monitor Details</h6>
+                    </div>
                     <button type="button" class="btn-close" id="monitor-detail-close" aria-label="Close detail panel"></button>
                 </div>
                 <div class="card-body" id="monitor-detail-body">
@@ -250,120 +341,183 @@
         </div>
 
         <div class="tab-pane fade" id="tab-npm" role="tabpanel" aria-labelledby="tab-btn-npm">
-            <div class="table-responsive bg-white rounded shadow-sm">
-                <table class="table table-hover align-middle" aria-label="NPM proxy hosts">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Domain</th>
-                            <th>Instance</th>
-                            <th>Container</th>
-                            <th>In Kuma</th>
-                        </tr>
-                    </thead>
-                    <tbody id="npm-tbody" aria-live="polite">
-                        <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:50%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:60%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td></tr>
-                        <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:45%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:55%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td></tr>
-                        <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:55%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:65%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:45%">&nbsp;</span></td></tr>
-                    </tbody>
-                </table>
-            </div>
+            <section class="panel table-panel" aria-labelledby="npm-panel-title">
+                <div class="panel-head">
+                    <div class="panel-heading">
+                        <h2 class="panel-title" id="npm-panel-title">NPM Proxy Hosts</h2>
+                        <p class="panel-sub">Proxy hosts discovered from Nginx Proxy Manager and their Kuma coverage.</p>
+                    </div>
+                    <div class="panel-tools">
+                        <span class="count-chip"><strong data-filter-count="npm">—</strong>&nbsp;hosts</span>
+                        <div class="filter-field">
+                            <svg class="ic filter-icon" aria-hidden="true"><use href="#i-search"></use></svg>
+                            <input class="filter-input" type="text" data-table-filter="npm" placeholder="Filter hosts…" aria-label="Filter NPM proxy hosts" autocomplete="off">
+                            <button type="button" class="filter-clear d-none" data-filter-clear="npm" aria-label="Clear filter">×</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="filter-empty d-none" data-filter-empty="npm">No proxy hosts match this filter.</div>
+                <div class="table-responsive table-responsive--cards">
+                    <table class="table table-hover align-middle" aria-label="NPM proxy hosts">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Domain</th>
+                                <th>Instance</th>
+                                <th>Container</th>
+                                <th>In Kuma</th>
+                            </tr>
+                        </thead>
+                        <tbody id="npm-tbody" aria-live="polite">
+                            <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:50%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:60%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td></tr>
+                            <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:45%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:55%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td></tr>
+                            <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:55%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:65%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:45%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
         </div>
 
         <div class="tab-pane fade" id="tab-history" role="tabpanel" aria-labelledby="tab-btn-history">
-            <div class="table-responsive bg-white rounded shadow-sm">
-                <table class="table table-hover align-middle" aria-label="Sync history">
-                    <thead class="table-light">
-                        <tr>
-                            <th>ID</th>
-                            <th>Source</th>
-                            <th>Status</th>
-                            <th>Started</th>
-                            <th>Added</th>
-                            <th>Updated</th>
-                            <th>Skipped</th>
-                            <th>Failed</th>
-                            <th>Error</th>
-                        </tr>
-                    </thead>
-                    <tbody id="history-tbody" aria-live="polite">
-                        <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:15%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:50%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td></tr>
-                        <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:15%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:55%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td></tr>
-                    </tbody>
-                </table>
-            </div>
+            <section class="panel table-panel" aria-labelledby="history-panel-title">
+                <div class="panel-head">
+                    <div class="panel-heading">
+                        <h2 class="panel-title" id="history-panel-title">Sync History</h2>
+                        <p class="panel-sub">Every Docker and NPM sync run, with added, skipped and failed counts.</p>
+                    </div>
+                    <div class="panel-tools">
+                        <span class="count-chip"><strong data-filter-count="history">—</strong>&nbsp;runs</span>
+                        <div class="filter-field">
+                            <svg class="ic filter-icon" aria-hidden="true"><use href="#i-search"></use></svg>
+                            <input class="filter-input" type="text" data-table-filter="history" placeholder="Filter runs…" aria-label="Filter sync history" autocomplete="off">
+                            <button type="button" class="filter-clear d-none" data-filter-clear="history" aria-label="Clear filter">×</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="filter-empty d-none" data-filter-empty="history">No sync runs match this filter.</div>
+                <div class="table-responsive table-responsive--cards">
+                    <table class="table table-hover align-middle" aria-label="Sync history">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>Source</th>
+                                <th>Status</th>
+                                <th>Started</th>
+                                <th>Added</th>
+                                <th>Updated</th>
+                                <th>Skipped</th>
+                                <th>Failed</th>
+                                <th>Error</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-tbody" aria-live="polite">
+                            <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:15%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:50%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td></tr>
+                            <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:15%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:55%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:20%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
         </div>
 
         <div class="tab-pane fade" id="tab-events" role="tabpanel" aria-labelledby="tab-btn-events">
-            <div class="d-flex align-items-center justify-content-between mb-2">
-                <span class="small text-muted">Unified feed of Docker engine events and reconcile runs.</span>
-                <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-events-refresh" data-action="load-events">Refresh</button>
-            </div>
-            <div class="table-responsive bg-white rounded shadow-sm">
-                <table class="table table-hover align-middle" aria-label="Events feed">
-                    <thead class="table-light">
-                        <tr>
-                            <th>Time</th>
-                            <th>Kind</th>
-                            <th>Title</th>
-                            <th>Detail</th>
-                            <th>Status</th>
-                        </tr>
-                    </thead>
-                    <tbody id="events-tbody" aria-live="polite">
-                        <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:25%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:45%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:60%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td></tr>
-                        <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:55%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td></tr>
-                    </tbody>
-                </table>
-            </div>
+            <section class="panel table-panel" aria-labelledby="events-panel-title">
+                <div class="panel-head">
+                    <div class="panel-heading">
+                        <h2 class="panel-title" id="events-panel-title">Events</h2>
+                        <p class="panel-sub">Unified feed of Docker engine events and reconcile runs.</p>
+                    </div>
+                    <div class="panel-tools">
+                        <span class="count-chip"><strong data-filter-count="events">—</strong>&nbsp;events</span>
+                        <div class="filter-field">
+                            <svg class="ic filter-icon" aria-hidden="true"><use href="#i-search"></use></svg>
+                            <input class="filter-input" type="text" data-table-filter="events" placeholder="Filter events…" aria-label="Filter events" autocomplete="off">
+                            <button type="button" class="filter-clear d-none" data-filter-clear="events" aria-label="Clear filter">×</button>
+                        </div>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-events-refresh" data-action="load-events">
+                            <svg class="ic" aria-hidden="true"><use href="#i-refresh"></use></svg><span>Refresh</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="filter-empty d-none" data-filter-empty="events">No events match this filter.</div>
+                <div class="table-responsive table-responsive--cards">
+                    <table class="table table-hover align-middle" aria-label="Events feed">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Time</th>
+                                <th>Kind</th>
+                                <th>Title</th>
+                                <th>Detail</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="events-tbody" aria-live="polite">
+                            <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:25%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:45%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:60%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td></tr>
+                            <tr class="skeleton-row"><td><span class="skeleton skeleton-sm" style="width:35%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:40%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:55%">&nbsp;</span></td><td><span class="skeleton skeleton-sm" style="width:30%">&nbsp;</span></td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
         </div>
 
         <div class="tab-pane fade" id="tab-authelia" role="tabpanel" aria-labelledby="tab-btn-authelia">
-            <div class="d-flex align-items-center justify-content-between mb-3">
+            <div class="authelia-toolbar mb-3">
                 <div class="d-flex align-items-center gap-2">
-                    <label for="auth-instance-selector" class="form-label mb-0 small fw-semibold">Authelia Instance:</label>
-                    <select id="auth-instance-selector" class="form-select form-select-sm" style="width:auto; min-width:200px">
+                    <label for="auth-instance-selector" class="form-label mb-0 small fw-semibold">Authelia Instance</label>
+                    <select id="auth-instance-selector" class="form-select form-select-sm auth-instance-select">
                         <option value="">All Instances</option>
                     </select>
                 </div>
                 <div id="auth-instance-error" class="text-danger small d-none"></div>
             </div>
-            <div class="row g-3 mb-3">
+
+            <div class="row g-3 mb-3 auth-stats">
                 <div class="col-md-4">
-                    <div class="card border-0 shadow-sm">
-                        <div class="card-body text-center py-3">
-                            <div class="text-muted small text-uppercase">Domains in Config</div>
-                            <div class="fs-3 fw-bold text-info" id="auth-domain-count">—</div>
+                    <div class="card auth-stat-card">
+                        <div class="card-body">
+                            <span class="stat-icon stat-icon--sky" aria-hidden="true"><svg class="ic"><use href="#i-globe"></use></svg></span>
+                            <div class="stat-text">
+                                <div class="stat-label text-uppercase text-muted">Domains in Config</div>
+                                <div class="auth-stat-value text-info" id="auth-domain-count">—</div>
+                            </div>
                         </div>
                     </div>
                 </div>
                 <div class="col-md-4">
-                    <div class="card border-0 shadow-sm">
-                        <div class="card-body text-center py-3">
-                            <div class="text-muted small text-uppercase">NPM Coverage</div>
-                            <div class="fs-3 fw-bold text-success" id="auth-coverage">—</div>
+                    <div class="card auth-stat-card">
+                        <div class="card-body">
+                            <span class="stat-icon stat-icon--sage" aria-hidden="true"><svg class="ic"><use href="#i-shield"></use></svg></span>
+                            <div class="stat-text">
+                                <div class="stat-label text-uppercase text-muted">NPM Coverage</div>
+                                <div class="auth-stat-value text-success" id="auth-coverage">—</div>
+                            </div>
                         </div>
                     </div>
                 </div>
                 <div class="col-md-4">
-                    <div class="card border-0 shadow-sm">
-                        <div class="card-body text-center py-3">
-                            <div class="text-muted small text-uppercase">Open Alerts</div>
-                            <div class="fs-3 fw-bold text-danger" id="auth-open-alerts">—</div>
+                    <div class="card auth-stat-card">
+                        <div class="card-body">
+                            <span class="stat-icon stat-icon--coral" aria-hidden="true"><svg class="ic"><use href="#i-alert"></use></svg></span>
+                            <div class="stat-text">
+                                <div class="stat-label text-uppercase text-muted">Open Alerts</div>
+                                <div class="auth-stat-value text-danger" id="auth-open-alerts">—</div>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div class="bg-white rounded shadow-sm p-3 mb-3">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <h6 class="mb-0 fw-semibold">CNAME Coverage <small class="text-muted fw-normal">(NPM vs Authelia)</small></h6>
-                    <div class="d-flex gap-2">
-                        <button class="btn btn-outline-info btn-sm" id="btn-auth-dryrun">Dry Run Sync</button>
-                        <button class="btn btn-info btn-sm" id="btn-auth-sync">Sync & Auto-Add</button>
+            <section class="panel table-panel mb-3" aria-labelledby="auth-coverage-title">
+                <div class="panel-head">
+                    <div class="panel-heading">
+                        <h2 class="panel-title" id="auth-coverage-title">CNAME Coverage <small class="text-muted fw-normal">(NPM vs Authelia)</small></h2>
+                        <p class="panel-sub">Proxy host domains that still need an Authelia access rule.</p>
+                    </div>
+                    <div class="panel-tools">
+                        <button type="button" class="btn btn-outline-info btn-sm" id="btn-auth-dryrun">Dry Run Sync</button>
+                        <button type="button" class="btn btn-info btn-sm" id="btn-auth-sync">Sync &amp; Auto-Add</button>
                     </div>
                 </div>
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle small">
+                <div class="table-responsive table-responsive--cards">
+                    <table class="table table-hover align-middle small" aria-label="Authelia CNAME coverage">
                         <thead class="table-light">
                             <tr>
                                 <th>CNAME</th>
@@ -379,13 +533,18 @@
                     </table>
                 </div>
                 <div id="auth-sync-result" class="small d-none mt-2" aria-live="polite"></div>
-            </div>
+            </section>
 
-            <div class="row g-3">
-                <div class="col-md-6">
-                    <div class="bg-white rounded shadow-sm p-3">
-                        <h6 class="fw-semibold mb-2">Authelia Alerts</h6>
-                        <div class="table-responsive">
+            <div class="row g-3" id="authelia-detail-grid">
+                <div class="col-lg-6">
+                    <section class="panel table-panel h-100" aria-labelledby="auth-alerts-title">
+                        <div class="panel-head">
+                            <div class="panel-heading">
+                                <h2 class="panel-title" id="auth-alerts-title">Authelia Alerts</h2>
+                                <p class="panel-sub">Coverage problems detected by the sync.</p>
+                            </div>
+                        </div>
+                        <div class="table-responsive table-responsive--cards">
                             <table class="table table-hover align-middle small" aria-label="Authelia alerts">
                                 <thead class="table-light">
                                     <tr>
@@ -400,13 +559,18 @@
                                 </tbody>
                             </table>
                         </div>
-                    </div>
+                    </section>
                 </div>
-                <div class="col-md-6">
-                    <div class="bg-white rounded shadow-sm p-3">
-                        <div class="d-flex align-items-center justify-content-between mb-2">
-                            <h6 class="fw-semibold mb-0">Temporary IP Access</h6>
-                            <button class="btn btn-outline-primary btn-sm" id="btn-add-temp-access" data-bs-toggle="collapse" data-bs-target="#temp-access-form">+ Add Rule</button>
+                <div class="col-lg-6">
+                    <section class="panel table-panel h-100" aria-labelledby="auth-temp-title">
+                        <div class="panel-head">
+                            <div class="panel-heading">
+                                <h2 class="panel-title" id="auth-temp-title">Temporary IP Access</h2>
+                                <p class="panel-sub">Time-limited bypass rules for specific IP addresses.</p>
+                            </div>
+                            <div class="panel-tools">
+                                <button type="button" class="btn btn-outline-primary btn-sm" id="btn-add-temp-access" data-bs-toggle="collapse" data-bs-target="#temp-access-form" aria-expanded="false" aria-controls="temp-access-form">+ Add Rule</button>
+                            </div>
                         </div>
                         <div class="collapse mb-2" id="temp-access-form">
                             <div class="card card-body bg-light p-2">
@@ -424,12 +588,12 @@
                                         <input class="form-control form-control-sm" id="ta-duration" placeholder="Duration (e.g. 24h, 7d)">
                                     </div>
                                     <div class="col-md-1">
-                                        <button class="btn btn-primary btn-sm w-100" id="btn-ta-submit">Add</button>
+                                        <button type="button" class="btn btn-primary btn-sm w-100" id="btn-ta-submit">Add</button>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        <div class="table-responsive">
+                        <div class="table-responsive table-responsive--cards">
                             <table class="table table-hover align-middle small" aria-label="Temporary IP access rules">
                                 <thead class="table-light">
                                     <tr>
@@ -445,25 +609,32 @@
                                 </tbody>
                             </table>
                         </div>
-                    </div>
+                    </section>
                 </div>
             </div>
         </div>
 
         <div class="tab-pane fade" id="tab-alerts" role="tabpanel" aria-labelledby="tab-btn-alerts">
-            <div class="bg-white rounded shadow-sm p-3 mb-3">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <h6 class="fw-semibold mb-0">Alert Rules</h6>
-                    <button class="btn btn-outline-primary btn-sm" id="btn-alert-rule-add" data-bs-toggle="collapse" data-bs-target="#alert-rule-form">+ Add Rule</button>
+            <section class="panel mb-3" aria-labelledby="alert-rules-title">
+                <div class="panel-head">
+                    <div class="panel-heading">
+                        <h2 class="panel-title" id="alert-rules-title">Alert Rules</h2>
+                        <p class="panel-sub">Conditions that open incidents when monitors, containers or syncs misbehave.</p>
+                    </div>
+                    <div class="panel-tools">
+                        <button type="button" class="btn btn-outline-primary btn-sm" id="btn-alert-rule-add" data-bs-toggle="collapse" data-bs-target="#alert-rule-form" aria-expanded="false" aria-controls="alert-rule-form">+ Add Rule</button>
+                    </div>
                 </div>
-                <div class="collapse mb-2" id="alert-rule-form">
-                    <div class="card card-body bg-light p-2">
+                <div class="collapse mb-2 px-3" id="alert-rule-form">
+                    <div class="card card-body bg-light p-3">
                         <input type="hidden" id="alert-rule-id">
-                        <div class="row g-1 mb-1">
+                        <div class="row g-2 mb-2">
                             <div class="col-md-4">
+                                <label class="form-label small" for="alert-rule-name">Rule name</label>
                                 <input class="form-control form-control-sm" id="alert-rule-name" placeholder="Rule name" aria-label="Rule name">
                             </div>
                             <div class="col-md-3">
+                                <label class="form-label small" for="alert-rule-type">Rule type</label>
                                 <select class="form-select form-select-sm" id="alert-rule-type" aria-label="Rule type">
                                     <option value="">Select type…</option>
                                     <option value="monitor_down_for">Monitor down for</option>
@@ -473,10 +644,12 @@
                                 </select>
                             </div>
                             <div class="col-md-3">
-                                <input class="form-control form-control-sm" id="alert-rule-subject" placeholder="Subject (name or glob)" aria-label="Rule subject">
+                                <label class="form-label small" for="alert-rule-subject">Subject</label>
+                                <input class="form-control form-control-sm" id="alert-rule-subject" placeholder="Name or glob" aria-label="Rule subject">
                             </div>
                             <div class="col-md-2">
-                                <input class="form-control form-control-sm" id="alert-rule-threshold" placeholder="Threshold (e.g. 10m)" aria-label="Rule threshold">
+                                <label class="form-label small" for="alert-rule-threshold">Threshold</label>
+                                <input class="form-control form-control-sm" id="alert-rule-threshold" placeholder="e.g. 10m" aria-label="Rule threshold">
                             </div>
                         </div>
                         <div class="d-flex align-items-center gap-2 flex-wrap">
@@ -484,13 +657,13 @@
                                 <input class="form-check-input" type="checkbox" id="alert-rule-enabled" checked>
                                 <label class="form-check-label small" for="alert-rule-enabled">Enabled</label>
                             </div>
-                            <button class="btn btn-primary btn-sm" id="btn-alert-rule-save">Save Rule</button>
-                            <button class="btn btn-outline-secondary btn-sm" id="btn-alert-rule-cancel">Cancel</button>
+                            <button type="button" class="btn btn-primary btn-sm" id="btn-alert-rule-save">Save Rule</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-alert-rule-cancel">Cancel</button>
                             <span class="small text-muted" id="alert-rule-hint"></span>
                         </div>
                     </div>
                 </div>
-                <div class="table-responsive">
+                <div class="table-responsive table-responsive--cards">
                     <table class="table table-hover align-middle small" aria-label="Alert rules">
                         <thead class="table-light">
                             <tr>
@@ -507,19 +680,25 @@
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </section>
 
-            <div class="bg-white rounded shadow-sm p-3">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                    <h6 class="fw-semibold mb-0">Incidents</h6>
-                    <select class="form-select form-select-sm w-auto" id="incident-filter-status" aria-label="Filter incidents by status">
-                        <option value="">All Statuses</option>
-                        <option value="open">Open</option>
-                        <option value="acknowledged">Acknowledged</option>
-                        <option value="resolved">Resolved</option>
-                    </select>
+            <section class="panel" aria-labelledby="incidents-title">
+                <div class="panel-head">
+                    <div class="panel-heading">
+                        <h2 class="panel-title" id="incidents-title">Incidents</h2>
+                        <p class="panel-sub">Open and recent alert incidents with acknowledgement state.</p>
+                    </div>
+                    <div class="panel-tools">
+                        <label class="visually-hidden" for="incident-filter-status">Filter incidents by status</label>
+                        <select class="form-select form-select-sm w-auto" id="incident-filter-status" aria-label="Filter incidents by status">
+                            <option value="">All Statuses</option>
+                            <option value="open">Open</option>
+                            <option value="acknowledged">Acknowledged</option>
+                            <option value="resolved">Resolved</option>
+                        </select>
+                    </div>
                 </div>
-                <div class="table-responsive">
+                <div class="table-responsive table-responsive--cards">
                     <table class="table table-hover align-middle small" aria-label="Alert incidents">
                         <thead class="table-light">
                             <tr>
@@ -536,14 +715,34 @@
                         </tbody>
                     </table>
                 </div>
-            </div>
+            </section>
         </div>
 
         <div class="tab-pane fade" id="tab-logs" role="tabpanel" aria-labelledby="tab-btn-logs">
-            <div class="bg-white rounded shadow-sm p-3 mb-3">
-                <div class="row g-2 align-items-end mb-2">
-                    <div class="col-md-2">
-                        <label class="form-label mb-0 small" for="log-filter-level">Level</label>
+            <section class="panel logs-panel mb-3" aria-labelledby="logs-title">
+                <div class="panel-head logs-head">
+                    <div class="panel-heading">
+                        <h2 class="panel-title" id="logs-title">Logs</h2>
+                        <p class="panel-sub">Application events and sync diagnostics, newest first.</p>
+                    </div>
+                    <div class="log-actions d-flex gap-2 flex-wrap">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-log-refresh">
+                            <svg class="ic" aria-hidden="true"><use href="#i-refresh"></use></svg><span>Refresh</span>
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-log-copy" title="Copy displayed entries as JSON">
+                            <svg class="ic" aria-hidden="true"><use href="#i-copy"></use></svg><span>Copy JSON</span>
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-log-download" title="Download displayed entries as JSON">
+                            <svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg><span>Download JSON</span>
+                        </button>
+                        <button type="button" class="btn btn-outline-danger btn-sm btn-quiet-danger" id="btn-log-clear" title="Hide entries in this view; Refresh or reopening the tab loads them again">
+                            <svg class="ic" aria-hidden="true"><use href="#i-eye-off"></use></svg><span>Hide</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="log-filters">
+                    <div class="log-filter-field">
+                        <label class="form-label" for="log-filter-level">Level</label>
                         <select class="form-select form-select-sm" id="log-filter-level">
                             <option value="">All Levels</option>
                             <option value="debug">DEBUG</option>
@@ -552,8 +751,8 @@
                             <option value="error">ERROR</option>
                         </select>
                     </div>
-                    <div class="col-md-2">
-                        <label class="form-label mb-0 small" for="log-filter-source">Source</label>
+                    <div class="log-filter-field">
+                        <label class="form-label" for="log-filter-source">Source</label>
                         <select class="form-select form-select-sm" id="log-filter-source">
                             <option value="">All Sources</option>
                             <option value="app">app</option>
@@ -563,8 +762,8 @@
                             <option value="authelia">authelia</option>
                         </select>
                     </div>
-                    <div class="col-md-2">
-                        <label class="form-label mb-0 small" for="log-filter-error-kind">Error Kind</label>
+                    <div class="log-filter-field">
+                        <label class="form-label" for="log-filter-error-kind">Error Kind</label>
                         <select class="form-select form-select-sm" id="log-filter-error-kind">
                             <option value="">All Errors</option>
                             <option value="auth">Auth</option>
@@ -574,229 +773,287 @@
                             <option value="not_found">Not Found</option>
                         </select>
                     </div>
-                    <div class="col-md-3">
-                        <label class="form-label mb-0 small" for="log-filter-search">Search</label>
-                        <input class="form-control form-control-sm" id="log-filter-search" placeholder="Search messages...">
-                    </div>
-                    <div class="col-md-3 d-flex gap-1 flex-wrap">
-                        <button class="btn btn-outline-secondary btn-sm" id="btn-log-refresh">Refresh</button>
-                        <button class="btn btn-outline-secondary btn-sm" id="btn-log-copy" title="Copy displayed entries as JSON">Copy JSON</button>
-                        <button class="btn btn-outline-secondary btn-sm" id="btn-log-download" title="Download displayed entries as JSON">Download JSON</button>
-                        <button class="btn btn-outline-danger btn-sm" id="btn-log-clear" title="Hide entries in this view; Refresh or reopening the tab loads them again">Hide</button>
+                    <div class="log-filter-field log-filter-field--search">
+                        <label class="form-label" for="log-filter-search">Search</label>
+                        <div class="filter-field filter-field--plain">
+                            <svg class="ic filter-icon" aria-hidden="true"><use href="#i-search"></use></svg>
+                            <input class="filter-input" id="log-filter-search" placeholder="Search messages…" aria-label="Search log messages">
+                        </div>
                     </div>
                 </div>
-                <div class="table-responsive" style="max-height:600px; overflow-y:auto;">
+                <div class="table-responsive log-table-wrap" style="max-height:600px; overflow-y:auto;">
                     <table class="table table-hover align-middle table-sm log-table" id="log-table">
                         <thead class="table-light sticky-top">
                             <tr>
-                                <th style="width:160px">Timestamp</th>
-                                <th style="width:70px">Level</th>
+                                <th style="width:180px">Timestamp</th>
+                                <th style="width:80px">Level</th>
                                 <th style="width:90px">Source</th>
                                 <th>Message</th>
                                 <th style="width:100px">Duration</th>
                                 <th style="width:200px">Error</th>
                             </tr>
                         </thead>
-                            <tbody id="logs-tbody" aria-live="polite">
-                            <tr><td colspan="6" class="text-center text-muted py-3">Click the Logs tab to load entries...</td></tr>
+                        <tbody id="logs-tbody" aria-live="polite">
+                            <tr><td colspan="6" class="text-center text-muted py-3">Loading log entries…</td></tr>
                         </tbody>
                     </table>
                 </div>
-                <div class="text-center mt-2" id="log-load-more-area">
-                    <button class="btn btn-outline-secondary btn-sm" id="btn-log-load-more">Load More</button>
+                <div class="text-center mt-2 log-more" id="log-load-more-area">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-log-load-more">Load More</button>
                 </div>
-            </div>
+            </section>
         </div>
 
         <div class="tab-pane fade" id="tab-settings" role="tabpanel" aria-labelledby="tab-btn-settings">
-            <div class="bg-white rounded shadow-sm p-4">
-                <form id="settings-form">
-                    <div class="row g-3">
-                        <div class="col-12">
-                            <div class="d-flex align-items-center justify-content-between mb-3">
-                                <h6 class="mb-0 text-primary">Uptime Kuma Instances</h6>
-                                <button type="button" class="btn btn-outline-primary btn-sm" id="btn-kuma-add">+ Add Instance</button>
+            <form id="settings-form" class="settings-form">
+                <div class="settings-topbar">
+                    <div class="settings-topbar-text">
+                        <h2 class="panel-title mb-1">Settings</h2>
+                        <p class="panel-sub mb-0">Instances, display, notifications and integrations. Use the save bar at the bottom to apply changes.</p>
+                    </div>
+                    <nav class="settings-nav" aria-label="Settings sections">
+                        <button type="button" class="settings-nav-chip is-active" data-scroll-to="settings-instances" aria-current="true">Instances</button>
+                        <button type="button" class="settings-nav-chip" data-scroll-to="settings-docker">Docker</button>
+                        <button type="button" class="settings-nav-chip" data-scroll-to="settings-display">Display &amp; API</button>
+                        <button type="button" class="settings-nav-chip" data-scroll-to="settings-notifications">Notifications</button>
+                        <button type="button" class="settings-nav-chip" data-scroll-to="settings-push">Push</button>
+                        <button type="button" class="settings-nav-chip" data-scroll-to="settings-events">Events</button>
+                    </nav>
+                </div>
+
+                <div class="settings-sections">
+                    <section class="panel settings-card" id="settings-instances" aria-labelledby="settings-instances-title">
+                        <div class="panel-head">
+                            <div class="panel-heading">
+                                <h3 class="panel-title" id="settings-instances-title">Instances</h3>
+                                <p class="panel-sub">Connect the Kuma, NPM and Authelia servers Synapse should talk to.</p>
                             </div>
-                            <div id="kuma-instances-list" class="mb-3">
-                                <div class="text-center text-muted py-3">Loading instances...</div>
-                            </div>
-                            <div id="kuma-instance-form" class="card card-body bg-light p-3 d-none">
-                                <h6 class="mb-3" id="kuma-form-title">Add Instance</h6>
-                                <input type="hidden" id="ki-edit-id" value="">
-                                <div class="row g-2">
-                                    <div class="col-md-4">
-                                        <label class="form-label small">Name</label>
-                                        <input class="form-control form-control-sm" id="ki-name" placeholder="prod-kuma">
+                        </div>
+                        <div class="settings-stack">
+                            <div class="settings-block">
+                                <div class="settings-block-head">
+                                    <div class="settings-block-title">
+                                        <span class="instance-avatar instance-avatar--sage" aria-hidden="true">K</span>
+                                        <h4 class="mb-0">Uptime Kuma Instances</h4>
                                     </div>
-                                    <div class="col-md-4">
-                                        <label class="form-label small">URL</label>
-                                        <input class="form-control form-control-sm" id="ki-url" placeholder="http://uptime-kuma:3001">
-                                    </div>
-                                    <div class="col-md-2">
-                                        <label class="form-label small">Username</label>
-                                        <input class="form-control form-control-sm" id="ki-user" placeholder="admin">
-                                    </div>
-                                    <div class="col-md-2">
-                                        <label class="form-label small">Password</label>
-                                        <input class="form-control form-control-sm" type="password" id="ki-pass" placeholder="Leave blank to keep">
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="checkbox" id="ki-enabled" checked>
-                                            <label class="form-check-label small" for="ki-enabled">Enabled (included in syncs)</label>
+                                    <button type="button" class="btn btn-outline-primary btn-sm" id="btn-kuma-add">+ Add Instance</button>
+                                </div>
+                                <div id="kuma-instances-list" class="mb-3">
+                                    <div class="text-center text-muted py-3">Loading instances...</div>
+                                </div>
+                                <div id="kuma-instance-form" class="card card-body bg-light p-3 d-none">
+                                    <h6 class="mb-3" id="kuma-form-title">Add Instance</h6>
+                                    <input type="hidden" id="ki-edit-id" value="">
+                                    <div class="row g-2">
+                                        <div class="col-md-4">
+                                            <label class="form-label small" for="ki-name">Name</label>
+                                            <input class="form-control form-control-sm" id="ki-name" placeholder="prod-kuma">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label small" for="ki-url">URL</label>
+                                            <input class="form-control form-control-sm" id="ki-url" placeholder="http://uptime-kuma:3001">
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="form-label small" for="ki-user">Username</label>
+                                            <input class="form-control form-control-sm" id="ki-user" placeholder="admin">
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="form-label small" for="ki-pass">Password</label>
+                                            <input class="form-control form-control-sm" type="password" id="ki-pass" placeholder="Leave blank to keep">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" id="ki-enabled" checked>
+                                                <label class="form-check-label small" for="ki-enabled">Enabled (included in syncs)</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6 d-flex justify-content-end gap-2">
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-kuma-cancel">Cancel</button>
+                                            <button type="button" class="btn btn-primary btn-sm" id="btn-kuma-save">Save Instance</button>
                                         </div>
                                     </div>
-                                    <div class="col-md-6 d-flex justify-content-end gap-2">
-                                        <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-kuma-cancel">Cancel</button>
-                                        <button type="button" class="btn btn-primary btn-sm" id="btn-kuma-save">Save Instance</button>
+                                </div>
+                            </div>
+
+                            <div class="settings-block">
+                                <div class="settings-block-head">
+                                    <div class="settings-block-title">
+                                        <span class="instance-avatar instance-avatar--sky" aria-hidden="true">N</span>
+                                        <h4 class="mb-0">NPM Instances</h4>
+                                    </div>
+                                    <button type="button" class="btn btn-outline-primary btn-sm" id="btn-npm-add">+ Add Instance</button>
+                                </div>
+                                <div id="npm-instances-list" class="mb-3">
+                                    <div class="text-center text-muted py-3">Loading instances...</div>
+                                </div>
+                                <div id="npm-instance-form" class="card card-body bg-light p-3 d-none">
+                                    <h6 class="mb-3" id="npm-form-title">Add Instance</h6>
+                                    <input type="hidden" id="ni-edit-id" value="">
+                                    <div class="row g-2">
+                                        <div class="col-md-4">
+                                            <label class="form-label small" for="ni-name">Name</label>
+                                            <input class="form-control form-control-sm" id="ni-name" placeholder="prod-npm">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label small" for="ni-url">URL</label>
+                                            <input class="form-control form-control-sm" id="ni-url" placeholder="http://nginx:81">
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="form-label small" for="ni-user">Username</label>
+                                            <input class="form-control form-control-sm" id="ni-user" placeholder="admin">
+                                        </div>
+                                        <div class="col-md-2">
+                                            <label class="form-label small" for="ni-pass">Password</label>
+                                            <input class="form-control form-control-sm" type="password" id="ni-pass" placeholder="Leave blank to keep">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" id="ni-enabled" checked>
+                                                <label class="form-check-label small" for="ni-enabled">Enabled (included in syncs)</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6 d-flex justify-content-end gap-2">
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-npm-cancel">Cancel</button>
+                                            <button type="button" class="btn btn-primary btn-sm" id="btn-npm-save">Save Instance</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="settings-block">
+                                <div class="settings-block-head">
+                                    <div class="settings-block-title">
+                                        <span class="instance-avatar instance-avatar--violet" aria-hidden="true">A</span>
+                                        <h4 class="mb-0">Authelia Instances</h4>
+                                    </div>
+                                    <button type="button" class="btn btn-outline-primary btn-sm" id="btn-authelia-add">+ Add Instance</button>
+                                </div>
+                                <div id="authelia-instances-list" class="mb-3">
+                                    <div class="text-center text-muted py-3">Loading instances...</div>
+                                </div>
+                                <div id="authelia-instance-form" class="card card-body bg-light p-3 d-none">
+                                    <h6 class="mb-3" id="authelia-form-title">Add Instance</h6>
+                                    <input type="hidden" id="ai-edit-id" value="">
+                                    <div class="row g-2">
+                                        <div class="col-md-4">
+                                            <label class="form-label small" for="ai-name">Name</label>
+                                            <input class="form-control form-control-sm" id="ai-name" placeholder="prod-authelia">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label small" for="ai-config-path">Config Path</label>
+                                            <input class="form-control form-control-sm" id="ai-config-path" placeholder="/config/configuration.yml">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label small" for="ai-db-path">Database Path</label>
+                                            <input class="form-control form-control-sm" id="ai-db-path" placeholder="/config/db.sqlite3">
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label small" for="ai-default-policy">Default Policy</label>
+                                            <select class="form-select form-select-sm" id="ai-default-policy">
+                                                <option value="one_factor">one_factor</option>
+                                                <option value="two_factor">two_factor</option>
+                                                <option value="bypass">bypass</option>
+                                                <option value="deny">deny</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label small" for="ai-npm-ids">NPM Instance IDs (JSON array)</label>
+                                            <input class="form-control form-control-sm" id="ai-npm-ids" placeholder='[1,2] or empty for all'>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label small" for="ai-overrides">Policy Overrides</label>
+                                            <input class="form-control form-control-sm" id="ai-overrides" placeholder='{"cname":"bypass"}'>
+                                        </div>
+                                        <div class="col-md-3 d-flex align-items-end gap-3 pb-1">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" id="ai-auto-sync" checked>
+                                                <label class="form-check-label small" for="ai-auto-sync">Auto-sync</label>
+                                            </div>
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" id="ai-enabled" checked>
+                                                <label class="form-check-label small" for="ai-enabled">Enabled</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-12 d-flex justify-content-end gap-2">
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-authelia-cancel">Cancel</button>
+                                            <button type="button" class="btn btn-primary btn-sm" id="btn-authelia-save">Save Instance</button>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        <div class="col-12">
-                            <div class="d-flex align-items-center justify-content-between mb-3">
-                                <h6 class="mb-0 text-success">NPM Instances</h6>
-                                <button type="button" class="btn btn-outline-primary btn-sm" id="btn-npm-add">+ Add Instance</button>
-                            </div>
-                            <div id="npm-instances-list" class="mb-3">
-                                <div class="text-center text-muted py-3">Loading instances...</div>
-                            </div>
-                            <div id="npm-instance-form" class="card card-body bg-light p-3 d-none">
-                                <h6 class="mb-3" id="npm-form-title">Add Instance</h6>
-                                <input type="hidden" id="ni-edit-id" value="">
-                                <div class="row g-2">
-                                    <div class="col-md-4">
-                                        <label class="form-label small">Name</label>
-                                        <input class="form-control form-control-sm" id="ni-name" placeholder="prod-npm">
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="form-label small">URL</label>
-                                        <input class="form-control form-control-sm" id="ni-url" placeholder="http://nginx:81">
-                                    </div>
-                                    <div class="col-md-2">
-                                        <label class="form-label small">Username</label>
-                                        <input class="form-control form-control-sm" id="ni-user" placeholder="admin">
-                                    </div>
-                                    <div class="col-md-2">
-                                        <label class="form-label small">Password</label>
-                                        <input class="form-control form-control-sm" type="password" id="ni-pass" placeholder="Leave blank to keep">
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="checkbox" id="ni-enabled" checked>
-                                            <label class="form-check-label small" for="ni-enabled">Enabled (included in syncs)</label>
-                                        </div>
-                                    </div>
-                                    <div class="col-md-6 d-flex justify-content-end gap-2">
-                                        <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-npm-cancel">Cancel</button>
-                                        <button type="button" class="btn btn-primary btn-sm" id="btn-npm-save">Save Instance</button>
-                                    </div>
-                                </div>
+                    </section>
+
+                    <section class="panel settings-card" id="settings-docker" aria-labelledby="settings-docker-title">
+                        <div class="panel-head">
+                            <div class="panel-heading">
+                                <h3 class="panel-title" id="settings-docker-title">Docker Compose</h3>
+                                <p class="panel-sub">Where Synapse reads the compose file used for service discovery.</p>
                             </div>
                         </div>
-                        <div class="col-12">
-                            <div class="d-flex align-items-center justify-content-between mb-3">
-                                <h6 class="mb-0 text-info">Authelia Instances</h6>
-                                <button type="button" class="btn btn-outline-primary btn-sm" id="btn-authelia-add">+ Add Instance</button>
-                            </div>
-                            <div id="authelia-instances-list" class="mb-3">
-                                <div class="text-center text-muted py-3">Loading instances...</div>
-                            </div>
-                            <div id="authelia-instance-form" class="card card-body bg-light p-3 d-none">
-                                <h6 class="mb-3" id="authelia-form-title">Add Instance</h6>
-                                <input type="hidden" id="ai-edit-id" value="">
-                                <div class="row g-2">
-                                    <div class="col-md-4">
-                                        <label class="form-label small">Name</label>
-                                        <input class="form-control form-control-sm" id="ai-name" placeholder="prod-authelia">
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="form-label small">Config Path</label>
-                                        <input class="form-control form-control-sm" id="ai-config-path" placeholder="/config/configuration.yml">
-                                    </div>
-                                    <div class="col-md-4">
-                                        <label class="form-label small">Database Path</label>
-                                        <input class="form-control form-control-sm" id="ai-db-path" placeholder="/config/db.sqlite3">
-                                    </div>
-                                    <div class="col-md-3">
-                                        <label class="form-label small">Default Policy</label>
-                                        <select class="form-select form-select-sm" id="ai-default-policy">
-                                            <option value="one_factor">one_factor</option>
-                                            <option value="two_factor">two_factor</option>
-                                            <option value="bypass">bypass</option>
-                                            <option value="deny">deny</option>
-                                        </select>
-                                    </div>
-                                    <div class="col-md-3">
-                                        <label class="form-label small">NPM Instance IDs (JSON array)</label>
-                                        <input class="form-control form-control-sm" id="ai-npm-ids" placeholder='[1,2] or empty for all'>
-                                    </div>
-                                    <div class="col-md-3">
-                                        <label class="form-label small">Policy Overrides</label>
-                                        <input class="form-control form-control-sm" id="ai-overrides" placeholder='{"cname":"bypass"}'>
-                                    </div>
-                                    <div class="col-md-3 d-flex align-items-end gap-2 pb-1">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="checkbox" id="ai-auto-sync" checked>
-                                            <label class="form-check-label small" for="ai-auto-sync">Auto-sync</label>
-                                        </div>
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="checkbox" id="ai-enabled" checked>
-                                            <label class="form-check-label small" for="ai-enabled">Enabled</label>
-                                        </div>
-                                    </div>
-                                    <div class="col-12 d-flex justify-content-end gap-2">
-                                        <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-authelia-cancel">Cancel</button>
-                                        <button type="button" class="btn btn-primary btn-sm" id="btn-authelia-save">Save Instance</button>
-                                    </div>
-                                </div>
+                        <div class="form-grid">
+                            <div class="form-field">
+                                <label class="form-label" for="s-compose-path">Compose File Path</label>
+                                <input class="form-control form-control-sm" id="s-compose-path" placeholder="docker-compose.yml">
                             </div>
                         </div>
-                        <div class="col-12">
-                            <h6 class="mb-3">Docker Compose</h6>
-                            <div class="mb-2">
-                                <label class="form-label">Compose File Path</label>
-                                <input class="form-control form-control-sm" id="s-compose-path" placeholder="docker-compose.yml" style="max-width:400px">
+                    </section>
+
+                    <section class="panel settings-card" id="settings-display" aria-labelledby="settings-display-title">
+                        <div class="panel-head">
+                            <div class="panel-heading">
+                                <h3 class="panel-title" id="settings-display-title">Display &amp; API</h3>
+                                <p class="panel-sub">E-ink mode, API tokens, TRMNL polling URLs and which tabs are visible.</p>
                             </div>
                         </div>
-                        <div class="col-12">
-                            <h6 class="mb-3">Display</h6>
-                            <div class="mb-2">
+                        <div class="settings-stack">
+                            <div class="settings-block">
+                                <h4 class="settings-block-label">E-ink mode</h4>
                                 <div class="form-check">
                                     <input class="form-check-input" type="checkbox" id="s-eink-enabled">
                                     <label class="form-check-label" for="s-eink-enabled">E-ink mode (high-contrast, no animations — for e-paper displays)</label>
                                 </div>
                             </div>
-                            <div class="mb-2">
-                                <label class="form-label">API Tokens</label>
+
+                            <div class="settings-block">
+                                <h4 class="settings-block-label">API Tokens</h4>
                                 <div class="form-text mb-2">Mutations require a bearer token in addition to your session. Tokens are shown once at creation — store them somewhere safe.</div>
-                                <div class="d-flex align-items-center gap-2 mb-2">
-                                    <input class="form-control form-control-sm" id="s-token-name" placeholder="Token name (e.g. laptop, ci)" style="max-width:200px" autocomplete="off">
+                                <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
+                                    <input class="form-control form-control-sm form-control--token" id="s-token-name" placeholder="Token name (e.g. laptop, ci)" aria-label="Token name" autocomplete="off">
                                     <button type="button" class="btn btn-outline-primary btn-sm" data-action="create-token">Create token</button>
                                 </div>
                                 <div id="token-list" class="small"></div>
                             </div>
-                            <div class="mb-2" id="trmnl-url-section">
-                                <label class="form-label">TRMNL Polling URLs</label>
+
+                            <div class="settings-block" id="trmnl-url-section">
+                                <h4 class="settings-block-label">TRMNL Polling URLs</h4>
                                 <div class="form-text mb-2">Paste one of these into your TRMNL device's polling URL — the endpoint is public read-only, no token needed:</div>
                                 <div id="trmnl-url-list" class="mb-2"></div>
                             </div>
-                            <div class="mb-2">
-                                <label class="form-label">Visible Tabs</label>
+
+                            <div class="settings-block">
+                                <h4 class="settings-block-label">Visible Tabs</h4>
                                 <div class="form-text mb-2">Pick which tabs to show. Unchecked tabs are hidden from the top bar (e.g. hide <em>NPM Hosts</em> if you don't use nginx proxy manager). Stored in this browser — no page reload needed.</div>
-                                <div id="tab-visibility-list" class="border rounded p-2 bg-light"></div>
+                                <div id="tab-visibility-list" class="border rounded p-2 bg-light tab-visibility-list"></div>
                                 <button type="button" class="btn btn-outline-secondary btn-sm mt-2" id="btn-tab-visibility-reset">Show all tabs</button>
                             </div>
                         </div>
-                        <div class="col-12">
-                            <h6 class="mb-3">Notifications</h6>
-                            <div class="mb-2">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" id="s-notify-enabled">
-                                    <label class="form-check-label" for="s-notify-enabled">Recurrent Gotify notifications when items are missing from Uptime Kuma</label>
-                                </div>
+                    </section>
+
+                    <section class="panel settings-card" id="settings-notifications" aria-labelledby="settings-notifications-title">
+                        <div class="panel-head">
+                            <div class="panel-heading">
+                                <h3 class="panel-title" id="settings-notifications-title">Notifications</h3>
+                                <p class="panel-sub">Recurrent reminders for anything missing from Uptime Kuma, delivered through your channels.</p>
                             </div>
-                            <div class="mb-3 border rounded p-2 bg-light" id="notify-channels-section">
+                        </div>
+                        <div class="settings-stack">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="s-notify-enabled">
+                                <label class="form-check-label" for="s-notify-enabled">Recurrent Gotify notifications when items are missing from Uptime Kuma</label>
+                            </div>
+
+                            <div class="border rounded p-3 bg-light" id="notify-channels-section">
                                 <div class="d-flex align-items-center justify-content-between mb-1">
                                     <label class="form-label mb-0 fw-semibold">Notification Channels</label>
                                     <button type="button" class="btn btn-outline-primary btn-sm" data-action="add-notify-channel">Add channel</button>
@@ -804,154 +1061,171 @@
                                 <div class="form-text mb-2">Every event is fanned out to all enabled channels (ntfy, Telegram, Discord, generic webhook, Gotify). When no channels are configured, the Gotify settings below are used as a single fallback channel.</div>
                                 <div id="notify-channels-list"></div>
                             </div>
-                            <div class="row g-2 mb-2">
-                                <div class="col-md-3">
-                                    <label class="form-label">Check Interval (minutes)</label>
-                                    <input class="form-control form-control-sm" type="number" id="s-notify-interval" min="1" value="60" style="max-width:200px">
+
+                            <div class="form-grid">
+                                <div class="form-field">
+                                    <label class="form-label" for="s-notify-interval">Check Interval (minutes)</label>
+                                    <input class="form-control form-control-sm" type="number" id="s-notify-interval" min="1" value="60">
                                 </div>
-                                <div class="col-md-3">
-                                    <label class="form-label">Priority</label>
-                                    <input class="form-control form-control-sm" type="number" id="s-gotify-priority" min="0" max="10" value="5" style="max-width:200px">
+                                <div class="form-field">
+                                    <label class="form-label" for="s-gotify-priority">Priority</label>
+                                    <input class="form-control form-control-sm" type="number" id="s-gotify-priority" min="0" max="10" value="5">
+                                </div>
+                                <div class="form-field">
+                                    <label class="form-label" for="s-gotify-url">Gotify URL</label>
+                                    <input class="form-control form-control-sm" id="s-gotify-url" placeholder="http://gotify:8080" autocomplete="off">
+                                </div>
+                                <div class="form-field">
+                                    <label class="form-label" for="s-gotify-token">Gotify App Token</label>
+                                    <input class="form-control form-control-sm" type="password" id="s-gotify-token" placeholder="Leave blank to keep current" autocomplete="new-password">
+                                    <div class="form-text">Create an application in Gotify and paste its token. While enabled, Synapse sends a message every check interval listing services and proxy hosts not covered by Uptime Kuma.</div>
                                 </div>
                             </div>
-                            <div class="mb-2">
-                                <label class="form-label">Gotify URL</label>
-                                <input class="form-control form-control-sm" id="s-gotify-url" placeholder="http://gotify:8080" style="max-width:400px" autocomplete="off">
-                            </div>
-                            <div class="mb-2">
-                                <label class="form-label">Gotify App Token</label>
-                                <input class="form-control form-control-sm" type="password" id="s-gotify-token" placeholder="Leave blank to keep current" style="max-width:400px" autocomplete="new-password">
-                                <div class="form-text">Create an application in Gotify and paste its token. While enabled, Synapse sends a message every check interval listing services and proxy hosts not covered by Uptime Kuma.</div>
-                            </div>
-                            <div class="d-flex align-items-center gap-2 mb-2">
+
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
                                 <button type="button" class="btn btn-outline-info btn-sm" id="btn-notify-test" data-action="notify-test">Send test notification</button>
                                 <button type="button" class="btn btn-outline-secondary btn-sm" data-action="load-notify-missing">Preview missing items</button>
                             </div>
-                            <div class="mb-2">
-                                <label class="form-label">Currently missing from Uptime Kuma</label>
+
+                            <div class="notify-missing-box">
+                                <div class="form-label">Currently missing from Uptime Kuma</div>
                                 <div id="notify-missing-list" class="small text-muted">Save settings and click "Preview missing items" to see uncovered services and proxy hosts.</div>
                             </div>
                         </div>
-                        <div class="col-12">
-                            <h6 class="mb-3">Push notifications</h6>
-                            <div class="border rounded p-3 bg-light" id="push-settings-card">
-                                <div class="form-text mb-3">In-app toasts and the bell menu work without any setup. Web Push reaches browsers with the tab closed; Android push reaches the Synapse app through Firebase Cloud Messaging.</div>
+                    </section>
 
-                                <div class="row g-2 mb-3">
-                                    <div class="col-md-6">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="checkbox" id="s-push-enabled">
-                                            <label class="form-check-label" for="s-push-enabled">Enable push notifications</label>
-                                        </div>
-                                        <div class="form-text">Master switch. When off, no push is sent to browsers or phones.</div>
-                                    </div>
-                                    <div class="col-md-6">
-                                        <div class="form-check">
-                                            <input class="form-check-input" type="checkbox" id="s-push-notify-new-item">
-                                            <label class="form-check-label" for="s-push-notify-new-item">Notify when a new item is added</label>
-                                        </div>
-                                        <div class="form-text">Sends a notification when a service link or alert rule is added.</div>
-                                    </div>
-                                </div>
-
-                                <hr class="my-3">
-
-                                <h6 class="mb-2">Web Push</h6>
-                                <div class="form-check mb-2">
-                                    <input class="form-check-input" type="checkbox" id="s-push-webpush-enabled">
-                                    <label class="form-check-label" for="s-push-webpush-enabled">Enable Web Push for browsers</label>
-                                </div>
-                                <div class="row g-2 mb-2">
-                                    <div class="col-md-6">
-                                        <label class="form-label" for="s-push-vapid-public">VAPID public key</label>
-                                        <input class="form-control form-control-sm" id="s-push-vapid-public" placeholder="Generate a key pair to fill this in" readonly autocomplete="off">
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label" for="s-push-vapid-private">VAPID private key</label>
-                                        <input class="form-control form-control-sm" type="password" id="s-push-vapid-private" placeholder="Leave blank to keep current" autocomplete="new-password">
-                                        <div class="form-text" id="s-push-vapid-private-hint"></div>
-                                    </div>
-                                </div>
-                                <div class="row g-2 mb-2">
-                                    <div class="col-md-6">
-                                        <label class="form-label" for="s-push-subject">VAPID subject</label>
-                                        <input class="form-control form-control-sm" id="s-push-subject" placeholder="mailto:admin@example.com" autocomplete="off">
-                                        <div class="form-text">Contact address sent to push services. Use a mailto: or https: URL.</div>
-                                    </div>
-                                    <div class="col-md-6 d-flex align-items-end">
-                                        <button type="button" class="btn btn-outline-primary btn-sm" data-action="generate-vapid">Generate VAPID keys</button>
-                                    </div>
-                                </div>
-                                <div class="form-text mb-3">Web Push requires HTTPS (localhost is exempt). Browsers refuse new subscriptions on plain HTTP origins.</div>
-
-                                <hr class="my-3">
-
-                                <h6 class="mb-2">Android push (Firebase Cloud Messaging)</h6>
-                                <div class="form-check mb-2">
-                                    <input class="form-check-input" type="checkbox" id="s-push-fcm-enabled">
-                                    <label class="form-check-label" for="s-push-fcm-enabled">Enable FCM for Android devices</label>
-                                </div>
-                                <div class="row g-2 mb-2">
-                                    <div class="col-md-6">
-                                        <label class="form-label" for="s-push-fcm-project">Firebase project ID</label>
-                                        <input class="form-control form-control-sm" id="s-push-fcm-project" placeholder="my-firebase-project" autocomplete="off">
-                                    </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label" for="s-push-fcm-channel">Android notification channel ID</label>
-                                        <input class="form-control form-control-sm" id="s-push-fcm-channel" placeholder="synapse_general" autocomplete="off">
-                                    </div>
-                                </div>
-                                <div class="mb-2">
-                                    <label class="form-label" for="s-push-fcm-json">Service account JSON</label>
-                                    <textarea class="form-control form-control-sm" id="s-push-fcm-json" rows="3" placeholder="Leave blank to keep current" spellcheck="false" autocomplete="off"></textarea>
-                                    <div class="form-text" id="s-push-fcm-json-hint">Paste the service account key JSON from Firebase.</div>
-                                </div>
-                                <div class="form-text mb-3">Create a service account in the <a href="https://console.firebase.google.com/project/_/settings/serviceaccounts/adminsdk" target="_blank" rel="noopener noreferrer">Firebase console</a>, download its JSON key, and paste it above. Android devices register themselves from the app; this page does not manage device tokens.</div>
-
-                                <div class="d-flex flex-wrap gap-2">
-                                    <button type="button" class="btn btn-outline-info btn-sm" data-action="push-test">Send test notification to me</button>
-                                </div>
+                    <section class="panel settings-card" id="settings-push" aria-labelledby="settings-push-title">
+                        <div class="panel-head">
+                            <div class="panel-heading">
+                                <h3 class="panel-title" id="settings-push-title">Push delivery</h3>
+                                <p class="panel-sub">In-app toasts, Web Push for browsers and FCM for the Android app.</p>
                             </div>
                         </div>
-                        <div class="col-12">
-                            <h6 class="mb-3">Docker Events &amp; Reconcile</h6>
-                            <div class="mb-2">
-                                <label class="form-label">Docker Socket</label>
-                                <input class="form-control form-control-sm" id="s-docker-socket" placeholder="unix:///var/run/docker.sock" style="max-width:400px" autocomplete="off">
-                                <div class="form-text">Leave blank to disable the Docker event watcher (e.g. when Synapse does not have access to the Docker socket).</div>
+                        <div class="border rounded p-3 bg-light" id="push-settings-card">
+                            <div class="form-text mb-3">In-app toasts and the bell menu work without any setup. Web Push reaches browsers with the tab closed; Android push reaches the Synapse app through Firebase Cloud Messaging.</div>
+
+                            <div class="row g-2 mb-3">
+                                <div class="col-md-6">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="s-push-enabled">
+                                        <label class="form-check-label" for="s-push-enabled">Enable push notifications</label>
+                                    </div>
+                                    <div class="form-text">Master switch. When off, no push is sent to browsers or phones.</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="s-push-notify-new-item">
+                                        <label class="form-check-label" for="s-push-notify-new-item">Notify when a new item is added</label>
+                                    </div>
+                                    <div class="form-text">Sends a notification when a service link or alert rule is added.</div>
+                                </div>
+                            </div>
+
+                            <hr class="my-3">
+
+                            <h4 class="settings-block-label">Web Push</h4>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="s-push-webpush-enabled">
+                                <label class="form-check-label" for="s-push-webpush-enabled">Enable Web Push for browsers</label>
                             </div>
                             <div class="row g-2 mb-2">
-                                <div class="col-md-4">
+                                <div class="col-md-6">
+                                    <label class="form-label" for="s-push-vapid-public">VAPID public key</label>
+                                    <input class="form-control form-control-sm" id="s-push-vapid-public" placeholder="Generate a key pair to fill this in" readonly autocomplete="off">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="s-push-vapid-private">VAPID private key</label>
+                                    <input class="form-control form-control-sm" type="password" id="s-push-vapid-private" placeholder="Leave blank to keep current" autocomplete="new-password">
+                                    <div class="form-text" id="s-push-vapid-private-hint"></div>
+                                </div>
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-md-6">
+                                    <label class="form-label" for="s-push-subject">VAPID subject</label>
+                                    <input class="form-control form-control-sm" id="s-push-subject" placeholder="mailto:admin@example.com" autocomplete="off">
+                                    <div class="form-text">Contact address sent to push services. Use a mailto: or https: URL.</div>
+                                </div>
+                                <div class="col-md-6 d-flex align-items-end pb-2">
+                                    <button type="button" class="btn btn-outline-primary btn-sm" data-action="generate-vapid">Generate VAPID keys</button>
+                                </div>
+                            </div>
+                            <div class="form-text mb-3">Web Push requires HTTPS (localhost is exempt). Browsers refuse new subscriptions on plain HTTP origins.</div>
+
+                            <hr class="my-3">
+
+                            <h4 class="settings-block-label">Android push (Firebase Cloud Messaging)</h4>
+                            <div class="form-check mb-2">
+                                <input class="form-check-input" type="checkbox" id="s-push-fcm-enabled">
+                                <label class="form-check-label" for="s-push-fcm-enabled">Enable FCM for Android devices</label>
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-md-6">
+                                    <label class="form-label" for="s-push-fcm-project">Firebase project ID</label>
+                                    <input class="form-control form-control-sm" id="s-push-fcm-project" placeholder="my-firebase-project" autocomplete="off">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="s-push-fcm-channel">Android notification channel ID</label>
+                                    <input class="form-control form-control-sm" id="s-push-fcm-channel" placeholder="synapse_general" autocomplete="off">
+                                </div>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label" for="s-push-fcm-json">Service account JSON</label>
+                                <textarea class="form-control form-control-sm" id="s-push-fcm-json" rows="3" placeholder="Leave blank to keep current" spellcheck="false" autocomplete="off"></textarea>
+                                <div class="form-text" id="s-push-fcm-json-hint">Paste the service account key JSON from Firebase.</div>
+                            </div>
+                            <div class="form-text mb-3">Create a service account in the <a href="https://console.firebase.google.com/project/_/settings/serviceaccounts/adminsdk" target="_blank" rel="noopener noreferrer">Firebase console</a>, download its JSON key, and paste it above. Android devices register themselves from the app; this page does not manage device tokens.</div>
+
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-outline-info btn-sm" data-action="push-test">Send test notification to me</button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="panel settings-card" id="settings-events" aria-labelledby="settings-events-title">
+                        <div class="panel-head">
+                            <div class="panel-heading">
+                                <h3 class="panel-title" id="settings-events-title">Docker Events &amp; Reconcile</h3>
+                                <p class="panel-sub">Watch the Docker socket, keep an event log and periodically reconcile drift.</p>
+                            </div>
+                        </div>
+                        <div class="settings-stack">
+                            <div class="form-field">
+                                <label class="form-label" for="s-docker-socket">Docker Socket</label>
+                                <input class="form-control form-control-sm" id="s-docker-socket" placeholder="unix:///var/run/docker.sock" autocomplete="off">
+                                <div class="form-text">Leave blank to disable the Docker event watcher (e.g. when Synapse does not have access to the Docker socket).</div>
+                            </div>
+
+                            <div class="form-grid">
+                                <div class="form-field">
                                     <div class="form-check">
                                         <input class="form-check-input" type="checkbox" id="s-docker-events-enabled">
                                         <label class="form-check-label" for="s-docker-events-enabled">Track Docker events</label>
                                     </div>
                                 </div>
-                                <div class="col-md-4">
-                                    <label class="form-label">Event retention (days)</label>
-                                    <input class="form-control form-control-sm" type="number" id="s-docker-retention-days" min="1" value="30" style="max-width:160px">
+                                <div class="form-field">
+                                    <label class="form-label" for="s-docker-retention-days">Event retention (days)</label>
+                                    <input class="form-control form-control-sm" type="number" id="s-docker-retention-days" min="1" value="30">
                                 </div>
-                            </div>
-                            <div class="row g-2 mb-2">
-                                <div class="col-md-4">
+                                <div class="form-field">
                                     <div class="form-check">
                                         <input class="form-check-input" type="checkbox" id="s-reconcile-enabled">
                                         <label class="form-check-label" for="s-reconcile-enabled">Periodic reconcile</label>
                                     </div>
                                 </div>
-                                <div class="col-md-4">
-                                    <label class="form-label">Reconcile interval (minutes)</label>
-                                    <input class="form-control form-control-sm" type="number" id="s-reconcile-interval" min="1" value="60" style="max-width:160px">
+                                <div class="form-field">
+                                    <label class="form-label" for="s-reconcile-interval">Reconcile interval (minutes)</label>
+                                    <input class="form-control form-control-sm" type="number" id="s-reconcile-interval" min="1" value="60">
                                 </div>
-                                <div class="col-md-4">
+                                <div class="form-field">
                                     <div class="form-check">
                                         <input class="form-check-input" type="checkbox" id="s-reconcile-dry-run">
                                         <label class="form-check-label" for="s-reconcile-dry-run">Default to dry run</label>
                                     </div>
                                 </div>
                             </div>
-                            <div class="mb-2">
-                                <div class="form-text mb-1">Gotify notifications for events (requires the Notifications section above to be configured):</div>
+
+                            <div class="settings-subblock">
+                                <div class="form-text mb-2">Gotify notifications for events (requires the Notifications section above to be configured):</div>
                                 <div class="row g-2">
                                     <div class="col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="s-notify-docker-die"><label class="form-check-label" for="s-notify-docker-die">Unexpected container die</label></div></div>
                                     <div class="col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="s-notify-docker-health"><label class="form-check-label" for="s-notify-docker-health">Unhealthy containers</label></div></div>
@@ -959,26 +1233,36 @@
                                     <div class="col-md-3"><div class="form-check"><input class="form-check-input" type="checkbox" id="s-notify-reconcile"><label class="form-check-label" for="s-notify-reconcile">Reconcile changes</label></div></div>
                                 </div>
                             </div>
-                            <div class="mb-2">
-                                <label class="form-label">Notification cooldown (minutes)</label>
-                                <input class="form-control form-control-sm" type="number" id="s-notify-cooldown" min="1" value="5" style="max-width:160px">
-                                <div class="form-text">Repeat notifications for the same category are suppressed within this window.</div>
-                            </div>
-                            <div class="mb-2">
-                                <div class="form-check">
-                                    <input class="form-check-input" type="checkbox" id="s-notify-persistent">
-                                    <label class="form-check-label" for="s-notify-persistent">Persistent notification (keep until dismissed)</label>
+
+                            <div class="form-grid">
+                                <div class="form-field">
+                                    <label class="form-label" for="s-notify-cooldown">Notification cooldown (minutes)</label>
+                                    <input class="form-control form-control-sm" type="number" id="s-notify-cooldown" min="1" value="5">
+                                    <div class="form-text">Repeat notifications for the same category are suppressed within this window.</div>
                                 </div>
-                                <div class="form-text">When enabled, notifications are sent as persistent/sticky where the channel supports it (e.g. Gotify extras, ntfy). Off by default.</div>
+                                <div class="form-field">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="s-notify-persistent">
+                                        <label class="form-check-label" for="s-notify-persistent">Persistent notification (keep until dismissed)</label>
+                                    </div>
+                                    <div class="form-text">When enabled, notifications are sent as persistent/sticky where the channel supports it (e.g. Gotify extras, ntfy). Off by default.</div>
+                                </div>
                             </div>
                         </div>
+                    </section>
+                </div>
+
+                <div class="settings-savebar">
+                    <div class="settings-savebar-text">
+                        <strong>Save changes</strong>
+                        <span class="small text-muted d-block">Applies all settings to the server.</span>
                     </div>
-                    <div class="mt-3">
-                        <button type="submit" class="btn btn-primary btn-sm">Save Settings</button>
-                        <span class="text-success small ms-2 d-none" id="settings-saved">Settings saved</span>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="text-success small d-none" id="settings-saved">Settings saved</span>
+                        <button type="submit" class="btn btn-primary">Save Settings</button>
                     </div>
-                </form>
-            </div>
+                </div>
+            </form>
         </div>
     </div>
 </div>
@@ -988,7 +1272,10 @@
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Link Service <code id="link-editor-service"></code></h5>
+                <div>
+                    <h5 class="modal-title" id="link-editor-title">Link Service <code id="link-editor-service"></code></h5>
+                    <p class="modal-subtitle mb-0">Connect this service to an NPM proxy host, Kuma monitor and Authelia rule.</p>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
@@ -1015,10 +1302,10 @@
                     <div class="form-text">When saving, create the NPM proxy host / Kuma monitor / Authelia rule if they don't exist yet.</div>
                 </div>
 
-                <div class="d-flex gap-2 mb-3">
+                <div class="d-flex gap-2 mb-3 flex-wrap modal-action-row">
                     <button class="btn btn-primary btn-sm" id="link-save-btn">Save Link</button>
                     <button class="btn btn-outline-secondary btn-sm" id="link-refresh-btn" disabled>Refresh Details</button>
-                    <button class="btn btn-outline-danger btn-sm" id="link-unlink-btn" disabled>Unlink</button>
+                    <button class="btn btn-outline-danger btn-sm ms-auto" id="link-unlink-btn" disabled>Unlink</button>
                 </div>
 
                 <div class="accordion" id="link-editor-accordion">
@@ -1137,10 +1424,13 @@
 
 <!-- Monitor Edit Modal -->
 <div class="modal fade" id="monitor-edit-modal" tabindex="-1" aria-labelledby="monitor-edit-title" aria-hidden="true">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Edit Monitor <span id="monitor-edit-id" class="text-muted"></span><span id="monitor-edit-paused-badge"></span></h5>
+                <div>
+                    <h5 class="modal-title" id="monitor-edit-title">Edit Monitor <span id="monitor-edit-id" class="text-muted"></span><span id="monitor-edit-paused-badge"></span></h5>
+                    <p class="modal-subtitle mb-0">Update the monitor settings in Uptime Kuma.</p>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
@@ -1148,16 +1438,18 @@
                     <label class="form-label" for="monitor-edit-name">Name</label>
                     <input class="form-control form-control-sm" id="monitor-edit-name">
                 </div>
-                <div class="mb-2">
-                    <label class="form-label" for="monitor-edit-type">Type</label>
-                    <select class="form-select form-select-sm" id="monitor-edit-type">
-                        <option value="http">http</option>
-                        <option value="docker">docker</option>
-                    </select>
-                </div>
-                <div class="mb-2">
-                    <label class="form-label" for="monitor-edit-url">URL (http monitors)</label>
-                    <input class="form-control form-control-sm" id="monitor-edit-url">
+                <div class="row g-2 mb-2">
+                    <div class="col-md-4">
+                        <label class="form-label" for="monitor-edit-type">Type</label>
+                        <select class="form-select form-select-sm" id="monitor-edit-type">
+                            <option value="http">http</option>
+                            <option value="docker">docker</option>
+                        </select>
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label" for="monitor-edit-url">URL (http monitors)</label>
+                        <input class="form-control form-control-sm" id="monitor-edit-url">
+                    </div>
                 </div>
                 <div class="mb-2">
                     <label class="form-label" for="monitor-edit-container">Docker Container (docker monitors)</label>
@@ -1195,43 +1487,47 @@
 
 <!-- Notifications Modal -->
 <div class="modal fade" id="notifications-modal" tabindex="-1" aria-labelledby="notifications-modal-title" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="notifications-modal-title">Notifications</h5>
+                <div>
+                    <h5 class="modal-title" id="notifications-modal-title">Notifications</h5>
+                    <p class="modal-subtitle mb-0">Per-account alert preferences and browser push.</p>
+                </div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <div class="fw-semibold mb-2">Your settings</div>
-                <div class="form-check mb-1">
-                    <input class="form-check-input" type="checkbox" id="np-enabled">
-                    <label class="form-check-label" for="np-enabled">Enable notifications for this account</label>
-                </div>
-                <div class="form-check mb-1">
-                    <input class="form-check-input" type="checkbox" id="np-web-push">
-                    <label class="form-check-label" for="np-web-push">Web Push</label>
-                </div>
-                <div class="form-check mb-1">
-                    <input class="form-check-input" type="checkbox" id="np-fcm">
-                    <label class="form-check-label" for="np-fcm">Android push (FCM)</label>
-                </div>
-                <div class="form-check mb-1">
-                    <input class="form-check-input" type="checkbox" id="np-new-item">
-                    <label class="form-check-label" for="np-new-item">New items</label>
-                </div>
-                <div class="form-text mb-3">Changes save immediately.</div>
+                <section class="modal-section">
+                    <div class="modal-section-title">Your settings</div>
+                    <div class="form-check mb-1">
+                        <input class="form-check-input" type="checkbox" id="np-enabled">
+                        <label class="form-check-label" for="np-enabled">Enable notifications for this account</label>
+                    </div>
+                    <div class="form-check mb-1">
+                        <input class="form-check-input" type="checkbox" id="np-web-push">
+                        <label class="form-check-label" for="np-web-push">Web Push</label>
+                    </div>
+                    <div class="form-check mb-1">
+                        <input class="form-check-input" type="checkbox" id="np-fcm">
+                        <label class="form-check-label" for="np-fcm">Android push (FCM)</label>
+                    </div>
+                    <div class="form-check mb-1">
+                        <input class="form-check-input" type="checkbox" id="np-new-item">
+                        <label class="form-check-label" for="np-new-item">New items</label>
+                    </div>
+                    <div class="form-text mb-0">Changes save immediately.</div>
+                </section>
 
-                <hr>
-
-                <div class="fw-semibold mb-1">Browser push</div>
-                <div class="small text-muted mb-2" id="np-browser-status" role="status" aria-live="polite">Checking browser support…</div>
-                <div class="d-flex flex-wrap gap-2">
-                    <button type="button" class="btn btn-primary btn-sm" id="btn-push-enable">Enable browser notifications</button>
-                    <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-push-test">Send test</button>
-                    <button type="button" class="btn btn-outline-danger btn-sm" id="btn-push-off">Turn off</button>
-                </div>
-
-                <div class="form-text mt-3">Android push is delivered by the Synapse Android app through Firebase Cloud Messaging. Register the device in the app; the toggle above only controls whether this account receives it.</div>
+                <section class="modal-section">
+                    <div class="modal-section-title">Browser push</div>
+                    <div class="small text-muted mb-2" id="np-browser-status" role="status" aria-live="polite">Checking browser support…</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-primary btn-sm" id="btn-push-enable">Enable browser notifications</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-push-test">Send test</button>
+                        <button type="button" class="btn btn-outline-danger btn-sm ms-auto" id="btn-push-off">Turn off</button>
+                    </div>
+                    <div class="form-text mt-3 mb-0">Android push is delivered by the Synapse Android app through Firebase Cloud Messaging. Register the device in the app; the toggle above only controls whether this account receives it.</div>
+                </section>
             </div>
         </div>
     </div>
@@ -1239,7 +1535,7 @@
 
 <!-- Confirmation Modal -->
 <div class="modal fade" id="confirm-modal" tabindex="-1" aria-labelledby="confirm-modal-title" aria-hidden="true">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="confirm-modal-title">Confirm</h5>
@@ -1249,8 +1545,8 @@
                 Are you sure?
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" id="confirm-modal-cancel">Cancel</button>
-                <button type="button" class="btn btn-primary" id="confirm-modal-ok">Confirm</button>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal" id="confirm-modal-cancel">Cancel</button>
+                <button type="button" class="btn btn-primary btn-sm" id="confirm-modal-ok">Confirm</button>
             </div>
         </div>
     </div>
@@ -1258,7 +1554,7 @@
 
 <!-- One-time secret modal (API tokens) -->
 <div class="modal fade" id="secret-modal" tabindex="-1" aria-labelledby="secret-modal-title" aria-hidden="true">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="secret-modal-title">New API Token</h5>

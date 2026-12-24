@@ -108,7 +108,7 @@ test.describe('Kuma tab — monitors table', () => {
   });
 
   test('kuma tab shows error state when API fails', async ({ page }) => {
-    await page.route('**/api/monitors', async (route) => {
+    await page.route(/\/api\/monitors(\?.*)?$/, async (route) => {
       await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'Internal server error' }) });
     });
 

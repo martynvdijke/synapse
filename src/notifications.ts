@@ -276,7 +276,7 @@ export async function getBrowserPushStatus(): Promise<BrowserPushStatus> {
     if (!caps) {
         message = 'Notification settings could not be loaded. Reload the page to try again.';
     } else if (!adminEnabled) {
-        message = 'Browser push is not set up on this server yet. An admin can enable it in Settings → Push notifications.';
+        message = 'Browser push is not set up on this server yet. An admin can enable it in Settings → Push delivery.';
     } else if (!secure) {
         message = 'Web Push needs HTTPS. Open this dashboard over HTTPS to enable browser notifications.';
     } else if (!supported) {

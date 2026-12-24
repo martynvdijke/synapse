@@ -3,66 +3,215 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#f4efe6">
     <title>Synapse — Setup</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='13' fill='%23c2410c'/%3E%3Ccircle cx='24' cy='24' r='4.5' fill='%23fff'/%3E%3Ccircle cx='14' cy='14' r='3' fill='%23fff'/%3E%3Ccircle cx='34' cy='14' r='3' fill='%23fff'/%3E%3Ccircle cx='14' cy='34' r='3' fill='%23fff'/%3E%3Ccircle cx='34' cy='34' r='3' fill='%23fff'/%3E%3C/svg%3E">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="/static/css/auth.css" rel="stylesheet">
     <link href="/static/css/eink.css" rel="stylesheet">
 </head>
 <body>
-    <div class="setup-card">
-        <h4 class="text-center mb-1">Synapse</h4>
-        <p class="text-center text-muted mb-4">Initial Setup</p>
-        <div id="error" class="alert alert-danger d-none"></div>
-        <form id="setup-form">
-            <div class="mb-3">
-                <label for="username" class="form-label">Admin Username</label>
-                <input type="text" class="form-control" id="username" name="username" required autocomplete="username">
+    <div class="auth-shell">
+        <main class="auth-card setup-card" aria-labelledby="auth-title">
+            <header class="auth-brand">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" focusable="false">
+                        <defs>
+                            <linearGradient id="synapseLogoGrad" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+                                <stop offset="0" stop-color="#f59e0b"/>
+                                <stop offset=".55" stop-color="#ea580c"/>
+                                <stop offset="1" stop-color="#b91c1c"/>
+                            </linearGradient>
+                        </defs>
+                        <rect class="logo-bg" width="48" height="48" rx="13" fill="url(#synapseLogoGrad)"/>
+                        <path class="logo-lines" d="M16.5 16.5 21.4 21.4M31.5 16.5 26.6 21.4M16.5 31.5 21.4 26.6M31.5 31.5 26.6 26.6" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity=".72"/>
+                        <circle class="logo-node" cx="24" cy="24" r="8.4" fill="none" stroke="#ffffff" stroke-width="1.6" opacity=".45"/>
+                        <circle class="logo-node" cx="24" cy="24" r="4.2" fill="#ffffff"/>
+                        <circle class="logo-node" cx="14" cy="14" r="2.7" fill="#ffffff"/>
+                        <circle class="logo-node" cx="34" cy="14" r="2.7" fill="#ffffff"/>
+                        <circle class="logo-node" cx="14" cy="34" r="2.7" fill="#ffffff"/>
+                        <circle class="logo-node" cx="34" cy="34" r="2.7" fill="#ffffff"/>
+                    </svg>
+                </span>
+                <span class="brand-name">Synapse</span>
+                <span class="auth-chip">First-run setup</span>
+            </header>
+
+            <div class="auth-heading">
+                <h1 id="auth-title">Create admin account</h1>
+                <p class="auth-subtitle">Set up the first administrator for this Synapse instance. You can add more users later.</p>
             </div>
-            <div class="mb-3">
-                <label for="password" class="form-label">Admin Password</label>
-                <input type="password" class="form-control" id="password" name="password" required minlength="8" autocomplete="new-password">
-            </div>
-            <div class="mb-3">
-                <label for="confirm_password" class="form-label">Confirm Password</label>
-                <input type="password" class="form-control" id="confirm_password" name="confirm_password" required minlength="8" autocomplete="new-password">
-            </div>
-            <button type="submit" class="btn btn-primary w-100">Create Admin Account</button>
-        </form>
+
+            <div id="error" class="alert alert-danger auth-alert d-none" role="alert" aria-live="assertive"></div>
+
+            <form id="setup-form">
+                <div class="field">
+                    <label for="username" class="form-label">Admin username</label>
+                    <input type="text" class="form-control auth-input" id="username" name="username" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="e.g. admin">
+                </div>
+                <div class="field">
+                    <label for="password" class="form-label">Password</label>
+                    <div class="password-field">
+                        <input type="password" class="form-control auth-input" id="password" name="password" required minlength="8" autocomplete="new-password" placeholder="Choose a password" aria-describedby="password-help">
+                        <button type="button" class="password-toggle" data-toggle-password="password" aria-label="Show password" aria-pressed="false" aria-controls="password">
+                            <svg class="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/>
+                                <circle cx="12" cy="12" r="3.2"/>
+                            </svg>
+                            <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                <path d="M9.9 5.7A9.7 9.7 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17.4 17.4 0 0 1-2.9 3.7M6.2 7.5A16.8 16.8 0 0 0 2.5 12s3.5 6.5 9.5 6.5c1.5 0 2.8-.4 4-1"/>
+                                <path d="M10 10a2.8 2.8 0 0 0 4 4"/>
+                                <path d="M3.5 3.5l17 17"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <p class="form-hint" id="password-help">At least 8 characters.</p>
+                    <div class="caps-hint" id="caps-hint" hidden>Caps Lock is on</div>
+                </div>
+                <div class="field">
+                    <label for="confirm_password" class="form-label">Confirm password</label>
+                    <div class="password-field">
+                        <input type="password" class="form-control auth-input" id="confirm_password" name="confirm_password" required minlength="8" autocomplete="new-password" placeholder="Repeat your password">
+                        <button type="button" class="password-toggle" data-toggle-password="confirm_password" aria-label="Show password" aria-pressed="false" aria-controls="confirm_password">
+                            <svg class="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/>
+                                <circle cx="12" cy="12" r="3.2"/>
+                            </svg>
+                            <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                <path d="M9.9 5.7A9.7 9.7 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17.4 17.4 0 0 1-2.9 3.7M6.2 7.5A16.8 16.8 0 0 0 2.5 12s3.5 6.5 9.5 6.5c1.5 0 2.8-.4 4-1"/>
+                                <path d="M10 10a2.8 2.8 0 0 0 4 4"/>
+                                <path d="M3.5 3.5l17 17"/>
+                            </svg>
+                        </button>
+                    </div>
+                    <p class="form-hint form-hint-error d-none" id="confirm-feedback" role="status">Doesn't match the password above.</p>
+                </div>
+                <button type="submit" class="btn btn-primary auth-submit w-100">
+                    <span class="spinner-border spinner-border-sm btn-spinner" aria-hidden="true"></span>
+                    <span class="btn-label">Create admin account</span>
+                </button>
+            </form>
+
+            <p class="auth-footnote">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                    <rect x="4.5" y="10.5" width="15" height="10" rx="2"/>
+                    <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>
+                </svg>
+                You'll be signed in automatically after setup.
+            </p>
+        </main>
     </div>
+
     <script src="/static/js/eink.js"></script>
     <script>
-        document.getElementById('setup-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const fd = new FormData(e.target);
-            const password = fd.get('password');
-            const confirm = fd.get('confirm_password');
+        (function () {
+            const form = document.getElementById('setup-form');
             const errorDiv = document.getElementById('error');
-            errorDiv.classList.add('d-none');
+            const passwordEl = document.getElementById('password');
+            const confirmEl = document.getElementById('confirm_password');
+            const confirmFeedback = document.getElementById('confirm-feedback');
+            const capsHint = document.getElementById('caps-hint');
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const submitLabel = submitBtn.querySelector('.btn-label');
+            const idleLabel = submitLabel ? submitLabel.textContent : 'Create admin account';
 
-            if (password !== confirm) {
-                errorDiv.textContent = 'Passwords do not match';
-                errorDiv.classList.remove('d-none');
-                return;
-            }
-
-            const res = await fetch('/api/login', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({
-                    username: fd.get('username'),
-                    password: password,
-                    setup: true
-                })
+            document.querySelectorAll('[data-toggle-password]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const input = document.getElementById(btn.getAttribute('data-toggle-password'));
+                    if (!input) return;
+                    const showing = input.type === 'text';
+                    input.type = showing ? 'password' : 'text';
+                    btn.setAttribute('aria-pressed', showing ? 'false' : 'true');
+                    btn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
+                    input.focus({ preventScroll: true });
+                });
             });
 
-            if (res.ok) {
-                window.location.href = '/';
-            } else {
-                const err = await res.json();
-                errorDiv.textContent = err.error || 'Setup failed';
+            form.querySelectorAll('input[type="password"]').forEach(function (input) {
+                function syncCaps(e) {
+                    if (!capsHint || !e.getModifierState) return;
+                    capsHint.hidden = !e.getModifierState('CapsLock');
+                }
+                input.addEventListener('keydown', syncCaps);
+                input.addEventListener('keyup', syncCaps);
+                input.addEventListener('blur', function () { if (capsHint) capsHint.hidden = true; });
+            });
+
+            function showError(message) {
+                errorDiv.textContent = message;
                 errorDiv.classList.remove('d-none');
             }
-        });
+
+            function clearError() {
+                errorDiv.classList.add('d-none');
+                errorDiv.textContent = '';
+            }
+
+            function syncConfirm() {
+                const mismatch = confirmEl.value.length > 0 && confirmEl.value !== passwordEl.value;
+                confirmFeedback.classList.toggle('d-none', !mismatch);
+                confirmEl.classList.toggle('is-invalid', mismatch);
+                if (mismatch) {
+                    confirmEl.setAttribute('aria-invalid', 'true');
+                } else {
+                    confirmEl.removeAttribute('aria-invalid');
+                }
+            }
+
+            function setLoading(loading) {
+                submitBtn.disabled = loading;
+                submitBtn.classList.toggle('is-loading', loading);
+                submitBtn.setAttribute('aria-busy', loading ? 'true' : 'false');
+                if (submitLabel) submitLabel.textContent = loading ? 'Creating account…' : idleLabel;
+            }
+
+            form.addEventListener('input', function () {
+                if (!errorDiv.classList.contains('d-none')) clearError();
+                syncConfirm();
+            });
+
+            form.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                clearError();
+                const fd = new FormData(form);
+                const password = fd.get('password');
+                const confirm = fd.get('confirm_password');
+
+                if (password !== confirm) {
+                    syncConfirm();
+                    confirmEl.classList.add('is-invalid');
+                    confirmFeedback.classList.remove('d-none');
+                    showError('Passwords do not match');
+                    confirmEl.focus();
+                    return;
+                }
+
+                setLoading(true);
+                try {
+                    const res = await fetch('/api/login', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({
+                            username: fd.get('username'),
+                            password: password,
+                            setup: true
+                        })
+                    });
+
+                    if (res.ok) {
+                        window.location.href = '/';
+                        return;
+                    }
+                    let err = {};
+                    try { err = await res.json(); } catch (_) {}
+                    showError((err && err.error) || 'Setup failed');
+                } catch (_) {
+                    showError('Could not reach the server. Please try again.');
+                }
+                setLoading(false);
+            });
+        })();
     </script>
 </body>
 </html>
