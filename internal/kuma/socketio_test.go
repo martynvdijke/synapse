@@ -227,7 +227,7 @@ func TestEmitWithAckUsesProtocolV5WireFormat(t *testing.T) {
 	}
 	defer cli.close()
 
-	cli.onEvent = func(ev rawEvent) {}
+	cli.setOnEvent(func(ev rawEvent) {})
 
 	ackCh, err := cli.emitWithAck("login", map[string]string{"username": "admin", "password": "secret"})
 	if err != nil {
