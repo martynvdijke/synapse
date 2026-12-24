@@ -142,6 +142,7 @@ Open **[http://localhost:6270](http://localhost:6270)** and complete the initial
 | `OIDC_CLIENT_SECRET` | — | OIDC client secret (or `OIDC_CLIENT_SECRET_FILE` for a secret mount) |
 | `OIDC_REDIRECT_URL` | — | Exact callback URL registered in Authelia, e.g. `https://synapse.example.com/api/auth/oidc/callback` |
 | `OIDC_SCOPES` | `openid email profile groups` | Requested OIDC scopes |
+| `SYNAPSE_MCP_TOKEN` | — | Optional read-only bearer secret for `POST /api/mcp` (constant-time SHA-256 comparison; mapped to the first admin user). Empty disables the fallback; API tokens from the token store still work |
 
 ### OIDC login (Authelia)
 
@@ -164,6 +165,7 @@ Open **[http://localhost:6270](http://localhost:6270)** and complete the initial
 | `GET` | `/api/auth/oidc/status` | OIDC enabled flag + issuer (public, no secrets) |
 | `GET` | `/api/auth/oidc/login` | Start Authelia OIDC login (redirect) |
 | `GET` | `/api/auth/oidc/callback` | OIDC callback (code exchange, session creation) |
+| `POST` | `/api/mcp` | Read-only MCP server (Streamable HTTP, JSON-RPC 2.0, bearer token only) |
 
 ### Settings
 
@@ -226,6 +228,67 @@ Open **[http://localhost:6270](http://localhost:6270)** and complete the initial
 | `GET` | `/api/incidents?status=&limit=` | List incidents (filter by `open`/`acknowledged`/`resolved`) |
 | `POST` | `/api/incidents/:id/ack` | Acknowledge an open incident |
 | `POST` | `/api/incidents/:id/resolve` | Resolve an open or acknowledged incident |
+
+## MCP Server
+
+Synapse exposes a read-only [Model Context Protocol](https://modelcontextprotocol.io/)
+server over Streamable HTTP at `POST /api/mcp` (JSON-RPC 2.0). It is
+bearer-token only — browser session cookies, OIDC redirects and CSRF handling
+do not apply to this route. Missing or invalid credentials receive `401` JSON
+with `WWW-Authenticate: Bearer`; non-POST methods receive `405` with
+`Allow: POST`.
+
+Authentication accepts either:
+
+- an API token created under **Settings → API Tokens**, sent as
+  `Authorization: Bearer <token>`, or
+- the optional deployment-wide `SYNAPSE_MCP_TOKEN` environment value, compared
+  in constant time and mapped to the first admin user.
+
+Available tools (all read-only, scoped to deployment status only; secrets,
+tokens, passwords, service environment variables and raw payloads are never
+returned):
+
+| Tool | Description |
+|---|---|
+| `list_monitors` | Tracked Uptime Kuma monitors with status summary and instance/service/type/text filters |
+| `get_monitor` | One monitor by id, `kuma_id` (+ `instance_id`) or name; optionally fetches live stats |
+| `list_services` | Docker compose services with monitor linkage, image, ports and container state |
+| `list_sync_runs` | Recent Docker/NPM sync and reconcile runs with source/status filters |
+| `list_docker_events` | Persisted Docker events with type, action, container and look-back filters |
+| `list_incidents` | Alert-rule incidents with status filter and open count |
+| `list_authelia_alerts` | Authelia alerts with instance/status filters |
+| `list_npm_proxy_hosts` | NPM proxy hosts across enabled instances with enabled/domain filters |
+| `list_service_links` | Service links between compose services, NPM hosts and Kuma monitors |
+
+Supported protocol revisions: `2024-11-05`, `2025-03-26`, `2025-06-18` and
+`2025-11-25` (fallback). Request bodies are capped at 4 MiB; batch requests
+are rejected.
+
+Example OpenCode remote MCP configuration:
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "synapse": {
+        "type": "remote",
+        "url": "https://synapse.vandijke.xyz/api/mcp",
+        "headers": {
+          "Authorization": "Bearer {env:SYNAPSE_MCP_TOKEN}"
+        },
+        "oauth": false,
+        "disabled": false,
+        "codemode": false
+      }
+    }
+  }
+}
+```
+
+Create an API token in **Settings → API Tokens** and export it (or
+`SYNAPSE_MCP_TOKEN`) in the environment where OpenCode runs; keep it out of
+shell history and world-readable files.
 
 ## Push notifications
 
