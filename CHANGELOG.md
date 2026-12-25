@@ -1,3 +1,10 @@
+# [1.38.0](https://github.com/martynvdijke/synapse/compare/v1.37.0...v1.38.0) (2026-12-25)
+
+
+### Features
+
+* **mcp:** add alert, incident, and notification write tools ([#120](https://github.com/martynvdijke/synapse/issues/120)) ([16cd2f6](https://github.com/martynvdijke/synapse/commit/16cd2f6c90bc0871d9edacd10b49dcc8e0ebea24))
+
 # [1.37.0](https://github.com/martynvdijke/synapse/compare/v1.36.1...v1.37.0) (2026-12-24)
 
 
