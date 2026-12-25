@@ -271,7 +271,7 @@ func (app *App) mcpDispatch(ctx context.Context, userID int64, req rpcRequest) (
 				"name":    mcpServerName,
 				"version": mcpServerVersion,
 			},
-			"instructions": "Read-only access to this Synapse deployment: Uptime Kuma monitors and stats, Docker compose services, sync history, Docker events, alert incidents, Authelia alerts, NPM proxy hosts and service links. Use list_monitors for status summaries, get_monitor for one monitor (optionally live stats), list_services for services, list_sync_runs for sync history, list_docker_events for recent container events, list_incidents and list_authelia_alerts for failures, list_npm_proxy_hosts for proxy configuration and list_service_links for service link state.",
+			"instructions": "Access this Synapse deployment: Uptime Kuma monitors and stats, Docker compose services, sync history, Docker events, alert rules and incidents, Authelia alerts, NPM proxy hosts and service links. Read tools: list_monitors, get_monitor, list_services, list_sync_runs, list_docker_events, list_incidents, list_authelia_alerts, list_npm_proxy_hosts and list_service_links. Safe write tools: create_alert_rule, update_alert_rule, delete_alert_rule, ack_incident, resolve_incident, resolve_authelia_alert and update_notification_preferences (owner-scoped).",
 		}, nil
 
 	case "ping":
@@ -444,6 +444,69 @@ func mcpToolDefinitions() []map[string]any {
 				"limit":   mcpLimitSchema(),
 			}),
 		},
+		{
+			"name":        "create_alert_rule",
+			"description": "Create an alert rule after validation and name-uniqueness checks. Threshold accepts a duration string (for example 10m) or a number of seconds; duration-based rule types require a positive threshold and a subject where applicable.",
+			"inputSchema": mcpInputSchema(map[string]any{
+				"name":              map[string]any{"type": "string", "description": "Unique rule name."},
+				"type":              map[string]any{"type": "string", "enum": []string{db.AlertTypeMonitorDownFor, db.AlertTypeContainerDown, db.AlertTypeSyncStale, db.AlertTypeReconcileDrift}, "description": "Alert rule type."},
+				"subject":           map[string]any{"type": "string", "description": "Monitored subject (monitor or container name, docker/npm sync source, or empty for global rules)."},
+				"threshold":         map[string]any{"type": []string{"string", "number"}, "description": "Threshold as a positive duration string (for example 10m) or seconds."},
+				"threshold_seconds": map[string]any{"type": "integer", "minimum": 1, "description": "Threshold in seconds."},
+				"enabled":           map[string]any{"type": "boolean", "description": "Whether the rule is enabled (default true)."},
+			}, "name", "type"),
+		},
+		{
+			"name":        "update_alert_rule",
+			"description": "Apply partial changes to an existing alert rule after the same validation and name-uniqueness checks as creation.",
+			"inputSchema": mcpInputSchema(map[string]any{
+				"id":                map[string]any{"type": "integer", "minimum": 1, "description": "Alert rule ID."},
+				"name":              map[string]any{"type": "string", "description": "New unique rule name."},
+				"type":              map[string]any{"type": "string", "enum": []string{db.AlertTypeMonitorDownFor, db.AlertTypeContainerDown, db.AlertTypeSyncStale, db.AlertTypeReconcileDrift}, "description": "Alert rule type."},
+				"subject":           map[string]any{"type": "string", "description": "Monitored subject."},
+				"threshold":         map[string]any{"type": []string{"string", "number"}, "description": "Threshold as a positive duration string or seconds."},
+				"threshold_seconds": map[string]any{"type": "integer", "minimum": 1, "description": "Threshold in seconds."},
+				"enabled":           map[string]any{"type": "boolean", "description": "Whether the rule is enabled."},
+			}, "id"),
+		},
+		{
+			"name":        "delete_alert_rule",
+			"description": "Delete an alert rule by ID. Its incidents cascade; the response confirms the deleted rule ID.",
+			"inputSchema": mcpInputSchema(map[string]any{
+				"id": map[string]any{"type": "integer", "minimum": 1, "description": "Alert rule ID."},
+			}, "id"),
+		},
+		{
+			"name":        "ack_incident",
+			"description": "Acknowledge an open alert incident. Only open incidents can be acknowledged.",
+			"inputSchema": mcpInputSchema(map[string]any{
+				"id": map[string]any{"type": "integer", "minimum": 1, "description": "Alert incident ID."},
+			}, "id"),
+		},
+		{
+			"name":        "resolve_incident",
+			"description": "Manually resolve an unresolved (open or acknowledged) alert incident.",
+			"inputSchema": mcpInputSchema(map[string]any{
+				"id": map[string]any{"type": "integer", "minimum": 1, "description": "Alert incident ID."},
+			}, "id"),
+		},
+		{
+			"name":        "resolve_authelia_alert",
+			"description": "Mark an Authelia alert as resolved by ID.",
+			"inputSchema": mcpInputSchema(map[string]any{
+				"id": map[string]any{"type": "integer", "minimum": 1, "description": "Authelia alert ID."},
+			}, "id"),
+		},
+		{
+			"name":        "update_notification_preferences",
+			"description": "Update the authenticated caller's own push notification preferences. Omitted fields keep their current values.",
+			"inputSchema": mcpInputSchema(map[string]any{
+				"enabled":  map[string]any{"type": "boolean", "description": "Master push notification toggle."},
+				"web_push": map[string]any{"type": "boolean", "description": "Web Push toggle."},
+				"fcm":      map[string]any{"type": "boolean", "description": "FCM toggle."},
+				"new_item": map[string]any{"type": "boolean", "description": "New-item notifications toggle."},
+			}),
+		},
 	}
 }
 
@@ -515,6 +578,20 @@ func (app *App) callMCPTool(ctx context.Context, userID int64, name string, rawA
 		return app.mcpToolListNPMProxyHosts(ctx, userID, rawArgs)
 	case "list_service_links":
 		return app.mcpToolListServiceLinks(ctx, userID, rawArgs)
+	case "create_alert_rule":
+		return app.mcpToolCreateAlertRule(ctx, userID, rawArgs)
+	case "update_alert_rule":
+		return app.mcpToolUpdateAlertRule(ctx, userID, rawArgs)
+	case "delete_alert_rule":
+		return app.mcpToolDeleteAlertRule(ctx, userID, rawArgs)
+	case "ack_incident":
+		return app.mcpToolAckIncident(ctx, userID, rawArgs)
+	case "resolve_incident":
+		return app.mcpToolResolveIncident(ctx, userID, rawArgs)
+	case "resolve_authelia_alert":
+		return app.mcpToolResolveAutheliaAlert(ctx, userID, rawArgs)
+	case "update_notification_preferences":
+		return app.mcpToolUpdateNotificationPreferences(ctx, userID, rawArgs)
 	default:
 		return nil, fmt.Errorf("unknown tool: %s", name)
 	}
@@ -1376,4 +1453,314 @@ func (app *App) mcpToolListServiceLinks(_ context.Context, _ int64, raw json.Raw
 		"count":         len(items),
 		"total_matched": total,
 	}, nil
+}
+
+// ---------------------------------------------------------------------------
+// alert rules, incidents, authelia alerts and notification preferences
+// ---------------------------------------------------------------------------
+
+type mcpAlertRuleArgs struct {
+	ID               int64   `json:"id"`
+	Name             *string `json:"name"`
+	Type             *string `json:"type"`
+	Subject          *string `json:"subject"`
+	Threshold        any     `json:"threshold"`
+	ThresholdSeconds *int    `json:"threshold_seconds"`
+	Enabled          *bool   `json:"enabled"`
+}
+
+// mcpFlattenResult exposes a single entity's fields at the top level and under
+// a descriptive key, keeping write results easy to consume whether the caller
+// reads the entity directly or through its wrapper.
+func mcpFlattenResult(key string, v any) map[string]any {
+	out := map[string]any{}
+	if b, err := json.Marshal(v); err == nil {
+		var m map[string]any
+		if json.Unmarshal(b, &m) == nil {
+			out = m
+		}
+	}
+	out[key] = v
+	return out
+}
+
+func (app *App) mcpActorName(userID int64) string {
+	if app.database != nil && userID != 0 {
+		if u, err := app.database.GetAdminUserByID(userID); err == nil && u != nil && u.Username != "" {
+			return u.Username
+		}
+	}
+	return "a user"
+}
+
+func (app *App) mcpToolCreateAlertRule(ctx context.Context, userID int64, raw json.RawMessage) (any, error) {
+	var args mcpAlertRuleArgs
+	if err := decodeMCPArgs(raw, &args); err != nil {
+		return nil, err
+	}
+	if args.Name == nil || strings.TrimSpace(*args.Name) == "" {
+		return nil, fmt.Errorf("name is required")
+	}
+	if args.Type == nil {
+		return nil, fmt.Errorf("type is required")
+	}
+	name := strings.TrimSpace(*args.Name)
+	typ := *args.Type
+	subject := ""
+	if args.Subject != nil {
+		subject = strings.TrimSpace(*args.Subject)
+	}
+	threshold, provided, err := parseThresholdSeconds(alertRuleInput{Threshold: args.Threshold, ThresholdSeconds: args.ThresholdSeconds})
+	if err != nil {
+		return nil, err
+	}
+	if !provided {
+		threshold = 0
+	}
+	if err := validateAlertRule(typ, subject, threshold); err != nil {
+		return nil, err
+	}
+	existing, err := app.database.GetAlertRuleByName(name)
+	if err != nil {
+		log.Printf("mcp: create_alert_rule: %v", err)
+		return nil, fmt.Errorf("failed to query alert rules")
+	}
+	if existing != nil {
+		return nil, fmt.Errorf("rule name %q already exists", name)
+	}
+	enabled := true
+	if args.Enabled != nil {
+		enabled = *args.Enabled
+	}
+	rule := &db.AlertRule{Name: name, Type: typ, Subject: subject, Threshold: threshold, Enabled: enabled}
+	id, err := app.database.CreateAlertRule(rule)
+	if err != nil {
+		log.Printf("mcp: create_alert_rule: %v", err)
+		return nil, fmt.Errorf("failed to create alert rule")
+	}
+	rule.ID = id
+	app.pushNotifier().NotifyNewItemAsync(ctx, app.mcpActorName(userID), "alert rule", rule.Name)
+	if persisted, perr := app.database.GetAlertRule(id); perr == nil && persisted != nil {
+		rule = persisted
+	}
+	return mcpFlattenResult("rule", rule), nil
+}
+
+func (app *App) mcpToolUpdateAlertRule(_ context.Context, _ int64, raw json.RawMessage) (any, error) {
+	var args mcpAlertRuleArgs
+	if err := decodeMCPArgs(raw, &args); err != nil {
+		return nil, err
+	}
+	if args.ID <= 0 {
+		return nil, fmt.Errorf("invalid rule id")
+	}
+	rule, err := app.database.GetAlertRule(args.ID)
+	if err != nil {
+		log.Printf("mcp: update_alert_rule: %v", err)
+		return nil, fmt.Errorf("failed to query alert rules")
+	}
+	if rule == nil {
+		return nil, fmt.Errorf("rule not found")
+	}
+	if args.Name != nil && strings.TrimSpace(*args.Name) != "" {
+		name := strings.TrimSpace(*args.Name)
+		existing, err := app.database.GetAlertRuleByName(name)
+		if err != nil {
+			log.Printf("mcp: update_alert_rule: %v", err)
+			return nil, fmt.Errorf("failed to query alert rules")
+		}
+		if existing != nil && existing.ID != rule.ID {
+			return nil, fmt.Errorf("rule name %q already exists", name)
+		}
+		rule.Name = name
+	}
+	if args.Type != nil {
+		rule.Type = *args.Type
+	}
+	if args.Subject != nil {
+		rule.Subject = strings.TrimSpace(*args.Subject)
+	}
+	if threshold, provided, err := parseThresholdSeconds(alertRuleInput{Threshold: args.Threshold, ThresholdSeconds: args.ThresholdSeconds}); err != nil {
+		return nil, err
+	} else if provided {
+		rule.Threshold = threshold
+	}
+	if args.Enabled != nil {
+		rule.Enabled = *args.Enabled
+	}
+	if err := validateAlertRule(rule.Type, rule.Subject, rule.Threshold); err != nil {
+		return nil, err
+	}
+	if err := app.database.UpdateAlertRule(rule); err != nil {
+		log.Printf("mcp: update_alert_rule: %v", err)
+		return nil, fmt.Errorf("failed to update alert rule")
+	}
+	if updated, uerr := app.database.GetAlertRule(rule.ID); uerr == nil && updated != nil {
+		rule = updated
+	}
+	return mcpFlattenResult("rule", rule), nil
+}
+
+func (app *App) mcpToolDeleteAlertRule(_ context.Context, _ int64, raw json.RawMessage) (any, error) {
+	var args struct {
+		ID int64 `json:"id"`
+	}
+	if err := decodeMCPArgs(raw, &args); err != nil {
+		return nil, err
+	}
+	if args.ID <= 0 {
+		return nil, fmt.Errorf("invalid rule id")
+	}
+	existing, err := app.database.GetAlertRule(args.ID)
+	if err != nil {
+		log.Printf("mcp: delete_alert_rule: %v", err)
+		return nil, fmt.Errorf("failed to query alert rules")
+	}
+	if existing == nil {
+		return nil, fmt.Errorf("rule not found")
+	}
+	if err := app.database.DeleteAlertRule(args.ID); err != nil {
+		log.Printf("mcp: delete_alert_rule: %v", err)
+		return nil, fmt.Errorf("failed to delete alert rule")
+	}
+	return map[string]any{"deleted": args.ID, "id": args.ID}, nil
+}
+
+func (app *App) mcpToolAckIncident(_ context.Context, _ int64, raw json.RawMessage) (any, error) {
+	var args struct {
+		ID int64 `json:"id"`
+	}
+	if err := decodeMCPArgs(raw, &args); err != nil {
+		return nil, err
+	}
+	if args.ID <= 0 {
+		return nil, fmt.Errorf("invalid incident id")
+	}
+	inc, err := app.database.GetIncident(args.ID)
+	if err != nil {
+		log.Printf("mcp: ack_incident: %v", err)
+		return nil, fmt.Errorf("failed to query incident")
+	}
+	if inc == nil {
+		return nil, fmt.Errorf("incident not found")
+	}
+	if inc.Status != "open" {
+		return nil, fmt.Errorf("only open incidents can be acknowledged")
+	}
+	if err := app.database.AckIncident(args.ID, time.Now()); err != nil {
+		return nil, fmt.Errorf("failed to acknowledge incident: %v", err)
+	}
+	if updated, uerr := app.database.GetIncident(args.ID); uerr == nil && updated != nil {
+		inc = updated
+	}
+	return mcpFlattenResult("incident", inc), nil
+}
+
+func (app *App) mcpToolResolveIncident(_ context.Context, _ int64, raw json.RawMessage) (any, error) {
+	var args struct {
+		ID int64 `json:"id"`
+	}
+	if err := decodeMCPArgs(raw, &args); err != nil {
+		return nil, err
+	}
+	if args.ID <= 0 {
+		return nil, fmt.Errorf("invalid incident id")
+	}
+	inc, err := app.database.GetIncident(args.ID)
+	if err != nil {
+		log.Printf("mcp: resolve_incident: %v", err)
+		return nil, fmt.Errorf("failed to query incident")
+	}
+	if inc == nil {
+		return nil, fmt.Errorf("incident not found")
+	}
+	if inc.Status == "resolved" {
+		return nil, fmt.Errorf("incident already resolved")
+	}
+	if err := app.database.ResolveIncident(args.ID, time.Now()); err != nil {
+		return nil, fmt.Errorf("failed to resolve incident: %v", err)
+	}
+	if updated, uerr := app.database.GetIncident(args.ID); uerr == nil && updated != nil {
+		inc = updated
+	}
+	return mcpFlattenResult("incident", inc), nil
+}
+
+func (app *App) mcpToolResolveAutheliaAlert(_ context.Context, _ int64, raw json.RawMessage) (any, error) {
+	var args struct {
+		ID int64 `json:"id"`
+	}
+	if err := decodeMCPArgs(raw, &args); err != nil {
+		return nil, err
+	}
+	if args.ID <= 0 {
+		return nil, fmt.Errorf("invalid id")
+	}
+	alerts, err := app.database.GetAutheliaAlerts(0)
+	if err != nil {
+		log.Printf("mcp: resolve_authelia_alert: %v", err)
+		return nil, fmt.Errorf("failed to query authelia alerts")
+	}
+	var alert *db.AutheliaAlert
+	for i := range alerts {
+		if alerts[i].ID == args.ID {
+			alert = &alerts[i]
+			break
+		}
+	}
+	if alert == nil {
+		return nil, fmt.Errorf("authelia alert not found")
+	}
+	if err := app.database.ResolveAutheliaAlert(args.ID); err != nil {
+		log.Printf("mcp: resolve_authelia_alert: %v", err)
+		return nil, fmt.Errorf("failed to resolve authelia alert")
+	}
+	alert.Status = "resolved"
+	out := mcpFlattenResult("alert", alert)
+	out["status"] = "resolved"
+	return out, nil
+}
+
+func (app *App) mcpToolUpdateNotificationPreferences(_ context.Context, userID int64, raw json.RawMessage) (any, error) {
+	var args struct {
+		Enabled *bool `json:"enabled"`
+		WebPush *bool `json:"web_push"`
+		FCM     *bool `json:"fcm"`
+		NewItem *bool `json:"new_item"`
+	}
+	if err := decodeMCPArgs(raw, &args); err != nil {
+		return nil, err
+	}
+	if app.database == nil || userID <= 0 {
+		return nil, fmt.Errorf("unable to resolve authenticated user for notification preferences")
+	}
+	prefs, err := app.database.GetPushPreferences(userID)
+	if err != nil {
+		log.Printf("mcp: update_notification_preferences: %v", err)
+		return nil, fmt.Errorf("failed to load notification preferences")
+	}
+	prefs.UserID = userID
+	if args.Enabled != nil {
+		prefs.Enabled = *args.Enabled
+	}
+	if args.WebPush != nil {
+		prefs.WebPush = *args.WebPush
+	}
+	if args.FCM != nil {
+		prefs.FCM = *args.FCM
+	}
+	if args.NewItem != nil {
+		prefs.NewItem = *args.NewItem
+	}
+	if err := app.database.SavePushPreferences(prefs); err != nil {
+		log.Printf("mcp: update_notification_preferences: %v", err)
+		return nil, fmt.Errorf("failed to save notification preferences")
+	}
+	view := map[string]any{
+		"enabled":  prefs.Enabled,
+		"web_push": prefs.WebPush,
+		"fcm":      prefs.FCM,
+		"new_item": prefs.NewItem,
+	}
+	return mcpFlattenResult("preferences", view), nil
 }
