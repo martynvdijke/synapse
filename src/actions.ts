@@ -5,7 +5,7 @@ import { toggleNPMProxyDetail } from './npm';
 import { resumeKumaMonitorAction, pauseKumaMonitorAction, openMonitorEdit, loadMonitorStats } from './kuma';
 import { createToken, addNotifyChannel, notifyTest, loadNotifyMissing, copyTrmnlUrl, rotateToken, revokeToken, removeNotifyChannel, showKumaInstanceForm, testKumaInstance, deleteKumaInstance, showNPMInstanceForm, testNPMInstance, deleteNPMInstance, showAutheliaInstanceForm, testAutheliaInstance, deleteAutheliaInstance } from './settings';
 import { editAlertRule, deleteAlertRule, ackIncident, resolveIncident } from './alerts';
-import { resolveAlert, revokeTempAccess } from './authelia';
+import { resolveAlert, revokeTempAccess, removeWhitelistIP } from './authelia';
 import { toggleLogMeta } from './logs';
 
 const ACTIONS: Record<string, (el: HTMLElement) => void> = {
@@ -20,6 +20,7 @@ const ACTIONS: Record<string, (el: HTMLElement) => void> = {
     'resolve-incident': el => resolveIncident(Number(el.dataset.id)),
     'resolve-alert': el => resolveAlert(Number(el.dataset.id)),
     'revoke-temp-access': el => revokeTempAccess(Number(el.dataset.id)),
+    'remove-whitelist-ip': el => removeWhitelistIP(el.dataset.ip || ''),
     'toggle-log-meta': el => toggleLogMeta(el),
     'copy-trmnl-url': el => copyTrmnlUrl(el),
     'rotate-token': el => rotateToken(Number(el.dataset.id)),

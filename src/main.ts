@@ -13,7 +13,8 @@ import { installActions } from './actions';
 import { apiFetch, logout } from './api';
 import { showConfirmModal } from './modal';
 import { loadSettings, saveSettings, loadKumaInstances, showKumaInstanceForm, hideKumaInstanceForm, saveKumaInstance, loadNPMInstances, showNPMInstanceForm, hideNPMInstanceForm, saveNPMInstance, loadAutheliaInstances, showAutheliaInstanceForm, hideAutheliaInstanceForm, saveAutheliaInstance } from './settings';
-import { loadAutheliaInstanceSelector, loadAutheliaDashboard, loadAutheliaStatus, loadAutheliaAlerts, loadAutheliaTempAccess, resolveAlert, revokeTempAccess, runAutheliaSync, onInstanceSelectorChange } from './authelia';
+import { loadAutheliaInstanceSelector, loadAutheliaDashboard, loadAutheliaStatus, loadAutheliaAlerts, loadAutheliaTempAccess, resolveAlert, revokeTempAccess, runAutheliaSync, onInstanceSelectorChange, getSelectedInstanceId, addWhitelistIP } from './authelia';
+import { initAdminSettings, loadAdminSettings } from './admin';
 import { loadAlertRules, loadIncidents, saveAlertRule, resetAlertRuleForm } from './alerts';
 import { setupLogFilters, loadLogs, connectLogSSE, toggleLogMeta, isLogsLoaded } from './logs';
 import { getVisibleTabButtons } from './tabVisibility';
@@ -24,6 +25,7 @@ import { initTableFilters } from './tableFilter';
 // Wire SSE refreshAll reference
 setRefreshAll(refreshAll);
 installActions();
+initAdminSettings();
 setupLinkEditorListeners();
 setupMonitorEditListeners();
 initEink();
@@ -52,11 +54,14 @@ document.getElementById('btn-ta-submit')!.addEventListener('click', function() {
     if (!ip) { toast('IP address is required', 'error'); return; }
     if (!duration) { toast('Duration is required', 'error'); return; }
 
-    apiFetch('/api/authelia/temp-access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ip: ip, reason: reason, duration: duration }) })
+    apiFetch('/api/authelia/temp-access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ip: ip, reason: reason, duration: duration, instance_id: getSelectedInstanceId() }) })
         .then(function(r){return r.json() as Promise<{error?: string}>;})
         .then(function(d: {error?: string}) { if (d.error) { toast(d.error, 'error'); return; } toast('Temp access rule added', 'success'); (document.getElementById('ta-ip') as HTMLInputElement).value = ''; (document.getElementById('ta-reason') as HTMLInputElement).value = ''; (document.getElementById('ta-duration') as HTMLInputElement).value = ''; loadAutheliaTempAccess(); })
         .catch(function(err: unknown) { if (err instanceof Error && err.message === 'not authenticated') return; toast('Failed to add rule', 'error'); });
 });
+
+var btnWlSubmit = document.getElementById('btn-wl-submit');
+if (btnWlSubmit) btnWlSubmit.addEventListener('click', addWhitelistIP);
 
 document.getElementById('btn-logout')!.addEventListener('click', logout);
 document.getElementById('settings-form')!.addEventListener('submit', saveSettings);
@@ -175,7 +180,7 @@ function reloadActiveTabData(): void {
         case '#tab-authelia': loadAutheliaInstanceSelector(); break;
         case '#tab-alerts': loadAlertRules(); loadIncidents(); break;
         case '#tab-logs': loadLogs(false); break;
-        case '#tab-settings': loadSettings(); loadKumaInstances(); loadNPMInstances(); loadAutheliaInstances(); break;
+        case '#tab-settings': loadSettings(); loadKumaInstances(); loadNPMInstances(); loadAutheliaInstances(); loadAdminSettings(); break;
         default: break;
     }
 }
@@ -270,7 +275,7 @@ document.querySelectorAll('[data-bs-toggle="tab"]').forEach(function(tab) {
         else if (target === '#tab-kuma') loadKumaMonitors();
         else if (target === '#tab-history') loadHistory();
         else if (target === '#tab-events') loadEvents();
-        else if (target === '#tab-settings') { loadSettings(); loadKumaInstances(); loadNPMInstances(); loadAutheliaInstances(); }
+        else if (target === '#tab-settings') { loadSettings(); loadKumaInstances(); loadNPMInstances(); loadAutheliaInstances(); loadAdminSettings(); }
         else if (target === '#tab-authelia') loadAutheliaInstanceSelector();
         else if (target === '#tab-alerts') { loadAlertRules(); loadIncidents(); }
         else if (target === '#tab-logs') {

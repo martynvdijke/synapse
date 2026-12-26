@@ -612,6 +612,7 @@ func main() {
 		}
 		c.HTML(http.StatusOK, "login.html", nil)
 	})
+	r.GET("/register", app.RegisterPage)
 	r.GET("/static/*filepath", func(c *gin.Context) {
 		c.File("static/" + c.Param("filepath"))
 	})
@@ -626,6 +627,8 @@ func main() {
 
 	r.GET("/api/check-setup", app.HandleCheckSetup)
 	r.POST("/api/login", app.HandleLogin)
+	r.GET("/api/auth/invites/:code", app.GetInviteInfo)
+	r.POST("/api/auth/register", app.RegisterWithInvite)
 	app.registerOIDCRoutes(r)
 
 	// Read-only MCP server (Streamable HTTP, JSON-RPC 2.0). Bearer-token
@@ -648,6 +651,7 @@ func main() {
 		// lifecycle is the bootstrap path — a token cannot be required to
 		// create the first token — and is owner-scoped to the session user.
 		api.POST("/logout", app.HandleLogout)
+		api.GET("/auth/me", app.HandleMe)
 		api.GET("/settings", app.GetSettings)
 		api.GET("/status", app.Status)
 		api.GET("/sync/progress", app.ProgressSSE)
@@ -669,6 +673,7 @@ func main() {
 		api.GET("/authelia/coverage", app.AutheliaCoverage)
 		api.GET("/authelia/alerts", app.AutheliaAlerts)
 		api.GET("/authelia/temp-access", app.AutheliaTempAccess)
+		api.GET("/authelia/whitelist", app.AutheliaListWhitelist)
 		api.GET("/authelia-instances", app.ListAutheliaInstances)
 		api.GET("/kuma-instances", app.ListKumaInstances)
 		api.GET("/npm-instances", app.ListNPMInstances)
@@ -676,6 +681,10 @@ func main() {
 		api.GET("/incidents", app.Incidents)
 		api.GET("/notifications", app.ListNotifications)
 		api.GET("/notifications/stream", app.NotificationsStream)
+
+		// Admin-only user/invite reads.
+		api.GET("/users", app.requireAdmin, app.ListAdminUsers)
+		api.GET("/invites", app.requireAdmin, app.ListInvites)
 
 		// Token lifecycle (session-only, owner-scoped)
 		api.POST("/tokens", app.CreateToken)
@@ -723,9 +732,15 @@ func main() {
 			mut.POST("/incidents/:id/ack", app.AckIncident)
 			mut.POST("/incidents/:id/resolve", app.ResolveIncident)
 			mut.POST("/authelia/alerts/:id/resolve", app.AutheliaResolveAlert)
-			mut.POST("/authelia/temp-access", app.AutheliaAddTempAccess)
-			mut.POST("/authelia/temp-access/:id/revoke", app.AutheliaRevokeTempAccess)
+			mut.POST("/authelia/temp-access", app.requireAdmin, app.AutheliaAddTempAccess)
+			mut.POST("/authelia/temp-access/:id/revoke", app.requireAdmin, app.AutheliaRevokeTempAccess)
+			mut.POST("/authelia/whitelist", app.requireAdmin, app.AutheliaAddWhitelist)
+			mut.POST("/authelia/whitelist/remove", app.requireAdmin, app.AutheliaRemoveWhitelist)
 			mut.POST("/authelia/sync", app.AutheliaSync)
+			mut.POST("/users", app.requireAdmin, app.CreateAdminUser)
+			mut.DELETE("/users/:id", app.requireAdmin, app.DeleteAdminUser)
+			mut.POST("/invites", app.requireAdmin, app.CreateInvite)
+			mut.POST("/invites/:id/revoke", app.requireAdmin, app.RevokeInvite)
 			mut.POST("/authelia-instances", app.CreateAutheliaInstance)
 			mut.PUT("/authelia-instances/:id", app.UpdateAutheliaInstance)
 			mut.DELETE("/authelia-instances/:id", app.DeleteAutheliaInstance)
@@ -985,7 +1000,7 @@ func (app *App) HandleOIDCCallback(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
 		return
 	}
-	userID, err := auth.LinkOrProvision(app.database, claims.Email, claims.Sub)
+	userID, err := auth.LinkOrProvisionWithGroups(app.database, claims.Email, claims.Sub, claims.Groups)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to provision user"})
 		return
@@ -4382,13 +4397,8 @@ func (app *App) AutheliaResolveAlert(c *gin.Context) {
 // AutheliaTempAccess returns all temporary IP access rules.
 func (app *App) AutheliaTempAccess(c *gin.Context) {
 	logging.LogDebug("authelia", "Temp access rules requested")
-	// Clean up expired rules first
-	logging.LogDebug("authelia", "Cleaning up expired temp access rules")
-	if err := app.database.CleanupExpiredTempAccess(); err != nil {
-		logging.LogError("authelia", "Failed to clean up expired temp access",
-			slog.String("error", err.Error()),
-		)
-	}
+	// Evict expired temporary rules from the Authelia config before listing.
+	app.cleanupExpiredTempAccess()
 
 	instanceID, _ := strconv.ParseInt(c.Query("instance_id"), 10, 64)
 	rules, err := app.database.GetTempAccessRules(instanceID)
@@ -4405,13 +4415,15 @@ func (app *App) AutheliaTempAccess(c *gin.Context) {
 	c.JSON(http.StatusOK, rules)
 }
 
-// AutheliaAddTempAccess creates a new temporary IP access rule.
+// AutheliaAddTempAccess temporarily adds an IP/CIDR to the target Authelia
+// config's internal network allow-list and records an expiring rule.
 func (app *App) AutheliaAddTempAccess(c *gin.Context) {
 	var input struct {
-		IP        string `json:"ip"`
-		Reason    string `json:"reason"`
-		Duration  string `json:"duration"`   // Go duration string (e.g., "24h", "7d")
-		ExpiresAt string `json:"expires_at"` // RFC3339 timestamp (alternative to duration)
+		IP         string `json:"ip"`
+		Reason     string `json:"reason"`
+		Duration   string `json:"duration"`   // Go duration or day/week units (e.g., "24h", "7d", "2w")
+		ExpiresAt  string `json:"expires_at"` // RFC3339 timestamp (alternative to duration)
+		InstanceID int64  `json:"instance_id"`
 	}
 
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -4422,49 +4434,89 @@ func (app *App) AutheliaAddTempAccess(c *gin.Context) {
 		return
 	}
 
-	if input.IP == "" {
+	ipInput := strings.TrimSpace(input.IP)
+	if ipInput == "" {
 		logging.LogError("authelia", "Temp access missing IP")
 		c.JSON(http.StatusBadRequest, gin.H{"error": "ip is required"})
 		return
 	}
+	normalizedIP, err := authelia.NormalizeNetwork(ipInput)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 
+	now := time.Now()
 	var expiresAt time.Time
-
-	if input.ExpiresAt != "" {
-		var err error
-		expiresAt, err = time.Parse(time.RFC3339, input.ExpiresAt)
-		if err != nil {
-			logging.LogError("authelia", "Invalid expires_at format",
-				slog.String("expires_at", input.ExpiresAt),
-			)
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid expires_at format, use RFC3339"})
+	if strings.TrimSpace(input.ExpiresAt) != "" {
+		parsed, perr := parseExpiryInput(input.ExpiresAt, "", now)
+		if perr != nil || parsed == nil {
+			msg := "invalid expires_at format, use RFC3339"
+			if perr != nil {
+				msg = perr.Error()
+			}
+			c.JSON(http.StatusBadRequest, gin.H{"error": msg})
 			return
 		}
-	} else if input.Duration != "" {
-		d, err := time.ParseDuration(input.Duration)
-		if err != nil {
+		expiresAt = *parsed
+	} else if strings.TrimSpace(input.Duration) != "" {
+		d, derr := parseLooseDuration(input.Duration)
+		if derr != nil {
 			logging.LogError("authelia", "Invalid duration format",
 				slog.String("duration", input.Duration),
 			)
-			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid duration: " + err.Error()})
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid duration: " + derr.Error()})
 			return
 		}
-		expiresAt = time.Now().Add(d)
+		expiresAt = now.Add(d)
 	} else {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "duration or expires_at is required"})
 		return
 	}
 
+	if input.InstanceID == 0 {
+		if qid, err := strconv.ParseInt(c.Query("instance_id"), 10, 64); err == nil {
+			input.InstanceID = qid
+		}
+	}
+	instanceID, configPath, err := app.resolveAutheliaConfigPath(input.InstanceID)
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+	added, err := authelia.AddWhitelistIP(configPath, normalizedIP)
+	if err != nil {
+		logging.LogError("authelia", "Failed to write temp access to Authelia config",
+			slog.String("ip", normalizedIP), slog.String("error", err.Error()),
+		)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update Authelia config: " + err.Error()})
+		return
+	}
+
+	applied := added
+	if !added {
+		// Another active temp rule that owns this IP's config entry may have
+		// added it; share ownership so the last sharing rule removes it. A
+		// pre-existing permanent allowlist entry is not owned by temp rules.
+		if n, cerr := app.database.CountActiveAppliedTempAccessForIP(instanceID, normalizedIP, 0); cerr == nil && n > 0 {
+			applied = true
+		}
+	}
 	rule := &db.TempAccess{
-		IP:        input.IP,
-		Reason:    input.Reason,
-		ExpiresAt: expiresAt,
-		CreatedAt: time.Now(),
+		IP:                 normalizedIP,
+		Reason:             input.Reason,
+		AutheliaInstanceID: instanceID,
+		ExpiresAt:          expiresAt,
+		CreatedAt:          now,
+		Applied:            applied,
 	}
 
 	if err := app.database.AddTempAccess(rule); err != nil {
+		if added {
+			_, _ = authelia.RemoveWhitelistIP(configPath, normalizedIP)
+		}
 		logging.LogError("authelia", "Failed to create temp access",
-			slog.String("ip", input.IP),
+			slog.String("ip", normalizedIP),
 			slog.String("error", err.Error()),
 		)
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -4472,14 +4524,17 @@ func (app *App) AutheliaAddTempAccess(c *gin.Context) {
 	}
 
 	logging.LogInfo("authelia", "Temp access created",
-		slog.String("ip", input.IP),
+		slog.String("ip", normalizedIP),
 		slog.String("reason", input.Reason),
 		slog.Time("expires_at", expiresAt),
+		slog.Bool("applied_to_config", added),
 	)
-	c.JSON(http.StatusOK, gin.H{"status": "created"})
+	c.JSON(http.StatusOK, gin.H{"status": "created", "id": rule.ID, "applied": added, "ip": normalizedIP})
 }
 
-// AutheliaRevokeTempAccess revokes a temporary IP access rule.
+// AutheliaRevokeTempAccess revokes a temporary IP access rule and removes the
+// IP from Authelia's allow-list when this rule added it and no other active
+// rule still uses the same IP.
 func (app *App) AutheliaRevokeTempAccess(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := strconv.ParseInt(idStr, 10, 64)
@@ -4491,9 +4546,27 @@ func (app *App) AutheliaRevokeTempAccess(c *gin.Context) {
 		return
 	}
 
+	rule, err := app.database.GetTempAccessRule(id)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	if rule == nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "temp access rule not found"})
+		return
+	}
+
 	logging.LogInfo("authelia", "Revoking temp access",
 		slog.Int64("rule_id", id),
 	)
+	if err := app.removeTempAccessConfig(rule); err != nil {
+		logging.LogError("authelia", "Failed to remove temp access from Authelia config",
+			slog.Int64("rule_id", id),
+			slog.String("error", err.Error()),
+		)
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to update Authelia config: " + err.Error()})
+		return
+	}
 	if err := app.database.RevokeTempAccess(id); err != nil {
 		logging.LogError("authelia", "Failed to revoke temp access",
 			slog.Int64("rule_id", id),
@@ -4502,6 +4575,7 @@ func (app *App) AutheliaRevokeTempAccess(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	_ = app.database.MarkTempAccessApplied(id, false)
 
 	logging.LogInfo("authelia", "Temp access revoked",
 		slog.Int64("rule_id", id),

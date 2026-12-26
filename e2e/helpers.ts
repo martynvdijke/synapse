@@ -128,6 +128,40 @@ export async function setupBaseMocks(page: Page) {
   await page.route('**/api/sync/progress', async (route) => {
     await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: 'data: {}\n\n' });
   });
+  await page.route('**/api/auth/me', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 1, username: 'admin', email: 'admin@example.com', is_admin: true, oidc: false }) });
+  });
+  await page.route('**/api/users', async (route) => {
+    if (route.request().method() === 'POST') {
+      const body = JSON.parse(route.request().postData() || '{}');
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: { id: 9, username: body.username || 'user', email: body.email || '', is_admin: !!body.is_admin }, authelia_provisioned: false }) });
+    } else {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 1, username: 'admin', email: 'admin@example.com', is_admin: true }]) });
+    }
+  });
+  await page.route('**/api/users/*', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'deleted' }) });
+  });
+  await page.route('**/api/invites', async (route) => {
+    if (route.request().method() === 'POST') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 1, code: 'testinvitecode', note: '', created_at: new Date().toISOString(), status: 'active' }) });
+    } else {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 1, code: 'testinvitecode', note: 'Test invite', created_at: new Date().toISOString(), status: 'active' }]) });
+    }
+  });
+  await page.route('**/api/invites/*/revoke', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'revoked' }) });
+  });
+  await page.route('**/api/authelia/whitelist', async (route) => {
+    if (route.request().method() === 'POST') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'added', added: true, ip: '192.168.1.50', instance_id: 1 }) });
+    } else {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ instance_id: 1, entries: ['127.0.0.1/32'] }) });
+    }
+  });
+  await page.route('**/api/authelia/whitelist/remove', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'removed', removed: true }) });
+  });
   await page.route('**/api/logout', async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) });
   });

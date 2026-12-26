@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#f4efe6">
+    <title>Synapse — Create Account</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='13' fill='%23c2410c'/%3E%3Ccircle cx='24' cy='24' r='4.5' fill='%23fff'/%3E%3Ccircle cx='14' cy='14' r='3' fill='%23fff'/%3E%3Ccircle cx='34' cy='14' r='3' fill='%23fff'/%3E%3Ccircle cx='14' cy='34' r='3' fill='%23fff'/%3E%3Ccircle cx='34' cy='34' r='3' fill='%23fff'/%3E%3C/svg%3E">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/static/css/auth.css" rel="stylesheet">
+    <link href="/static/css/eink.css" rel="stylesheet">
+</head>
+<body>
+    <div class="auth-shell">
+        <main class="auth-card setup-card" aria-labelledby="auth-title">
+            <header class="auth-brand">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" focusable="false">
+                        <defs>
+                            <linearGradient id="synapseLogoGrad" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+                                <stop offset="0" stop-color="#f59e0b"/>
+                                <stop offset=".55" stop-color="#ea580c"/>
+                                <stop offset="1" stop-color="#b91c1c"/>
+                            </linearGradient>
+                        </defs>
+                        <rect class="logo-bg" width="48" height="48" rx="13" fill="url(#synapseLogoGrad)"/>
+                        <path class="logo-lines" d="M16.5 16.5 21.4 21.4M31.5 16.5 26.6 21.4M16.5 31.5 21.4 26.6M31.5 31.5 26.6 26.6" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity=".72"/>
+                        <circle class="logo-node" cx="24" cy="24" r="8.4" fill="none" stroke="#ffffff" stroke-width="1.6" opacity=".45"/>
+                        <circle class="logo-node" cx="24" cy="24" r="4.2" fill="#ffffff"/>
+                        <circle class="logo-node" cx="14" cy="14" r="2.7" fill="#ffffff"/>
+                        <circle class="logo-node" cx="34" cy="14" r="2.7" fill="#ffffff"/>
+                        <circle class="logo-node" cx="14" cy="34" r="2.7" fill="#ffffff"/>
+                        <circle class="logo-node" cx="34" cy="34" r="2.7" fill="#ffffff"/>
+                    </svg>
+                </span>
+                <span class="brand-name">Synapse</span>
+                <span class="auth-chip">Invite</span>
+            </header>
+
+            <div class="auth-heading">
+                <h1 id="auth-title">Create your account</h1>
+                <p class="auth-subtitle" id="invite-subtitle">Enter the invite code an administrator gave you.</p>
+            </div>
+
+            <div id="error" class="alert alert-danger auth-alert d-none" role="alert" aria-live="assertive"></div>
+            <div id="notice" class="alert alert-info auth-alert d-none" role="status"></div>
+
+            <form id="register-form">
+                <div class="field" id="code-field">
+                    <label for="code" class="form-label">Invite code</label>
+                    <input type="text" class="form-control auth-input" id="code" name="code" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste your invite code">
+                </div>
+                <div class="field">
+                    <label for="username" class="form-label">Username</label>
+                    <input type="text" class="form-control auth-input" id="username" name="username" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Choose a username">
+                </div>
+                <div class="field">
+                    <label for="email" class="form-label">Email <span class="text-muted fw-normal">(optional)</span></label>
+                    <input type="email" class="form-control auth-input" id="email" name="email" autocomplete="email" placeholder="you@example.com">
+                </div>
+                <div class="field">
+                    <label for="password" class="form-label">Password</label>
+                    <input type="password" class="form-control auth-input" id="password" name="password" required minlength="8" autocomplete="new-password" placeholder="At least 8 characters">
+                </div>
+                <div class="field">
+                    <label for="confirm_password" class="form-label">Confirm password</label>
+                    <input type="password" class="form-control auth-input" id="confirm_password" name="confirm_password" required minlength="8" autocomplete="new-password" placeholder="Repeat your password">
+                    <p class="form-hint form-hint-error d-none" id="confirm-feedback" role="status">Doesn't match the password above.</p>
+                </div>
+                <button type="submit" class="btn btn-primary auth-submit w-100">
+                    <span class="spinner-border spinner-border-sm btn-spinner" aria-hidden="true"></span>
+                    <span class="btn-label">Create account</span>
+                </button>
+            </form>
+
+            <p class="auth-footnote" style="margin-top:1rem">
+                <a href="/login">Back to sign in</a>
+            </p>
+        </main>
+    </div>
+
+    <script src="/static/js/eink.js"></script>
+    <script>
+        (function () {
+            var form = document.getElementById('register-form');
+            var errorDiv = document.getElementById('error');
+            var noticeDiv = document.getElementById('notice');
+            var codeEl = document.getElementById('code');
+            var codeField = document.getElementById('code-field');
+            var passwordEl = document.getElementById('password');
+            var confirmEl = document.getElementById('confirm_password');
+            var confirmFeedback = document.getElementById('confirm-feedback');
+            var submitBtn = form.querySelector('button[type="submit"]');
+            var submitLabel = submitBtn.querySelector('.btn-label');
+            var idleLabel = submitLabel ? submitLabel.textContent : 'Create account';
+
+            var params = new URLSearchParams(window.location.search);
+            var initialCode = (params.get('code') || '').trim();
+            if (initialCode) {
+                codeEl.value = initialCode;
+                codeField.classList.add('d-none');
+                codeEl.required = false;
+            } else {
+                codeEl.required = true;
+            }
+
+            function showError(msg) {
+                errorDiv.textContent = msg;
+                errorDiv.classList.remove('d-none');
+            }
+            function clearError() {
+                errorDiv.classList.add('d-none');
+                errorDiv.textContent = '';
+            }
+            function showNotice(msg) {
+                noticeDiv.innerHTML = msg;
+                noticeDiv.classList.remove('d-none');
+            }
+            function setLoading(loading) {
+                submitBtn.disabled = loading;
+                submitLabel.textContent = loading ? 'Creating…' : idleLabel;
+            }
+            function syncConfirm() {
+                var mismatch = confirmEl.value.length > 0 && confirmEl.value !== passwordEl.value;
+                confirmFeedback.classList.toggle('d-none', !mismatch);
+                confirmEl.classList.toggle('is-invalid', mismatch);
+            }
+            passwordEl.addEventListener('input', syncConfirm);
+            confirmEl.addEventListener('input', syncConfirm);
+
+            function validateCode(code) {
+                return fetch('/api/auth/invites/' + encodeURIComponent(code))
+                    .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+                    .then(function (res) {
+                        if (!res.ok || !res.data.valid) {
+                            showError((res.data && res.data.error) || 'This invite code is not valid.');
+                            if (codeEl.value.trim()) {
+                                codeField.classList.remove('d-none');
+                                codeEl.required = true;
+                            }
+                            return;
+                        }
+                        var expires = res.data.expires_at
+                            ? 'This invite expires ' + new Date(res.data.expires_at).toLocaleString() + '.'
+                            : 'This invite code never expires.';
+                        showNotice(expires + (res.data.authelia_instance_id ? ' Your account will also be created in Authelia.' : ''));
+                    })
+                    .catch(function () { showError('Could not validate the invite code.'); });
+            }
+
+            if (initialCode) validateCode(initialCode);
+            codeEl.addEventListener('blur', function () {
+                var code = codeEl.value.trim();
+                if (code) { clearError(); validateCode(code); }
+            });
+
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                clearError();
+                syncConfirm();
+                var code = codeEl.value.trim();
+                var password = passwordEl.value;
+                if (!code) { showError('Invite code is required.'); return; }
+                if (password !== confirmEl.value) { showError('Passwords do not match.'); return; }
+                setLoading(true);
+                fetch('/api/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        code: code,
+                        username: document.getElementById('username').value.trim(),
+                        email: document.getElementById('email').value.trim(),
+                        password: password
+                    })
+                }).then(function (r) {
+                    return r.json().then(function (d) { return { ok: r.ok, data: d }; });
+                }).then(function (res) {
+                    if (res.ok) {
+                        window.location.href = '/';
+                        return;
+                    }
+                    showError((res.data && res.data.error) || 'Could not create account.');
+                    setLoading(false);
+                }).catch(function () {
+                    showError('Could not reach the server. Please try again.');
+                    setLoading(false);
+                });
+            });
+        })();
+    </script>
+</body>
+</html>

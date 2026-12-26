@@ -406,6 +406,43 @@ export interface TempAccessRule {
   expires_at: string;
   status: string;
   authelia_instance_id?: number;
+  applied?: boolean;
+}
+
+export interface WhitelistResponse {
+  instance_id: number;
+  entries: string[];
+}
+
+export interface AdminUser {
+  id: number;
+  username: string;
+  email?: string;
+  is_admin: boolean;
+}
+
+export interface InviteCode {
+  id: number;
+  code: string;
+  created_by?: number;
+  expires_at?: string | null;
+  used_at?: string | null;
+  used_by?: number;
+  revoked_at?: string | null;
+  note?: string;
+  created_at: string;
+  authelia_instance_id?: number;
+  authelia_groups?: string[];
+  status: string;
+}
+
+export interface MeResponse {
+  id: number;
+  username: string;
+  email?: string;
+  is_admin: boolean;
+  oidc: boolean;
+  groups?: string[];
 }
 
 export interface AutheliaSyncAction {

@@ -612,6 +612,44 @@
                     </section>
                 </div>
             </div>
+
+            <section class="panel table-panel mt-3" id="authelia-whitelist-panel" aria-labelledby="auth-whitelist-title">
+                <div class="panel-head">
+                    <div class="panel-heading">
+                        <h2 class="panel-title" id="auth-whitelist-title">Permanent IP Allowlist</h2>
+                        <p class="panel-sub">IPs and CIDRs in Authelia's <code>definitions.network.internal</code> list. Administrators only.</p>
+                    </div>
+                    <div class="panel-tools">
+                        <button type="button" class="btn btn-outline-primary btn-sm" id="btn-add-whitelist" data-bs-toggle="collapse" data-bs-target="#whitelist-form" aria-expanded="false" aria-controls="whitelist-form">+ Add IP / CIDR</button>
+                    </div>
+                </div>
+                <div class="collapse mb-2" id="whitelist-form">
+                    <div class="card card-body bg-light p-2">
+                        <div class="row g-1">
+                            <div class="col-md-10">
+                                <label class="visually-hidden" for="wl-ip">IP address or CIDR</label>
+                                <input class="form-control form-control-sm" id="wl-ip" placeholder="IP or CIDR (e.g. 192.168.1.50 or 10.0.0.0/24)">
+                            </div>
+                            <div class="col-md-2">
+                                <button type="button" class="btn btn-primary btn-sm w-100" id="btn-wl-submit">Add to Allowlist</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="table-responsive table-responsive--cards">
+                    <table class="table table-hover align-middle small" aria-label="Permanent IP allowlist">
+                        <thead class="table-light">
+                            <tr>
+                                <th>IP / CIDR</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="auth-whitelist-tbody" aria-live="polite">
+                            <tr><td colspan="2" class="text-center text-muted py-3">No allowlist entries</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
         </div>
 
         <div class="tab-pane fade" id="tab-alerts" role="tabpanel" aria-labelledby="tab-btn-alerts">
@@ -980,6 +1018,89 @@
                                         </div>
                                     </div>
                                 </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="panel settings-card" id="settings-users" aria-labelledby="settings-users-title">
+                        <div class="panel-head">
+                            <div class="panel-heading">
+                                <h3 class="panel-title" id="settings-users-title">Users &amp; Invite Codes</h3>
+                                <p class="panel-sub">Create local accounts, provision Authelia users, and issue admin-only invite codes that expire at a chosen time or never.</p>
+                            </div>
+                        </div>
+                        <div id="admin-access-note" class="alert alert-secondary small mb-3 d-none" role="status">Administrator access is required to manage users and invite codes.</div>
+                        <div id="admin-only-section" class="settings-stack d-none">
+                            <div class="settings-block" id="admin-users-block">
+                                <h4 class="settings-block-label">Local Users</h4>
+                                <div id="admin-users-list" class="small mb-2">Loading users…</div>
+                            </div>
+
+                            <div class="settings-block" id="admin-create-user-block">
+                                <h4 class="settings-block-label">Create User</h4>
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-md-3">
+                                        <label class="form-label small" for="admin-user-username">Username</label>
+                                        <input class="form-control form-control-sm" id="admin-user-username" placeholder="username" autocomplete="off">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small" for="admin-user-email">Email (optional)</label>
+                                        <input class="form-control form-control-sm" type="email" id="admin-user-email" placeholder="user@example.com" autocomplete="off">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small" for="admin-user-password">Password</label>
+                                        <input class="form-control form-control-sm" type="password" id="admin-user-password" placeholder="At least 8 characters" autocomplete="new-password">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small" for="admin-user-authelia-instance">Also create in Authelia</label>
+                                        <select class="form-select form-select-sm" id="admin-user-authelia-instance">
+                                            <option value="0">Local Synapse account only</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small" for="admin-user-authelia-groups">Authelia groups (comma-separated)</label>
+                                        <input class="form-control form-control-sm" id="admin-user-authelia-groups" placeholder="users, media_users">
+                                    </div>
+                                    <div class="col-md-3 pb-1">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="checkbox" id="admin-user-is-admin">
+                                            <label class="form-check-label small" for="admin-user-is-admin">Administrator</label>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-5 d-flex justify-content-end">
+                                        <button type="button" class="btn btn-primary btn-sm" id="btn-admin-user-create">Create User</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="settings-block" id="admin-invites-block">
+                                <h4 class="settings-block-label">Invite Codes</h4>
+                                <div class="form-text mb-2">Single-use registration links. Leave <em>Expires at</em> blank for an invite that never expires. Invited users are created as non-admin local accounts; choose an Authelia instance to also provision them there.</div>
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-md-3">
+                                        <label class="form-label small" for="invite-note">Note (optional)</label>
+                                        <input class="form-control form-control-sm" id="invite-note" placeholder="For whom / reason">
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small" for="invite-authelia-instance">Authelia instance</label>
+                                        <select class="form-select form-select-sm" id="invite-authelia-instance">
+                                            <option value="0">None (local Synapse account only)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label small" for="invite-groups">Authelia groups</label>
+                                        <input class="form-control form-control-sm" id="invite-groups" placeholder="users">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label small" for="invite-expires-at">Expires at</label>
+                                        <input class="form-control form-control-sm" type="datetime-local" id="invite-expires-at">
+                                    </div>
+                                    <div class="col-md-2 d-flex justify-content-end">
+                                        <button type="button" class="btn btn-primary btn-sm" id="btn-admin-invite-create">Generate Invite</button>
+                                    </div>
+                                </div>
+                                <div id="invite-created" class="alert alert-success small mt-2 d-none" role="status"></div>
+                                <div id="admin-invites-list" class="small mt-2">Loading invites…</div>
                             </div>
                         </div>
                     </section>

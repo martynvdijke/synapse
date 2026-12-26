@@ -9,8 +9,10 @@ services:
       - synapse-db:/db
       # Mount your docker-compose files for Synapse to discover services
       - /var/docker/compose:/compose:ro
-      # Optional: mount Authelia config if using Authelia sync
-      # - ./authelia:/config/authelia:ro
+      # Optional: mount the Authelia config directory. Writes are needed for
+      # Authelia sync, user provisioning (users_database.yml) and IP allowlists.
+      # - ./authelia:/config/authelia
+      # Container config path example: /config/authelia/configuration.yml
       # Optional: mount the Docker socket to track container events
       # (restarts, image updates) and notify on unexpected stops.
       # - /var/run/docker.sock:/var/run/docker.sock:ro

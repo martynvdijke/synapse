@@ -108,18 +108,38 @@ func GenerateStateNonce() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
+// IsAdminGroup reports whether Authelia groups grant Synapse administrator
+// access. Both "admins" and "admin" are accepted case-insensitively.
+func IsAdminGroup(groups []string) bool {
+	for _, g := range groups {
+		switch strings.ToLower(strings.TrimSpace(g)) {
+		case "admins", "admin":
+			return true
+		}
+	}
+	return false
+}
+
 // LinkOrProvision looks up a local user by verified email and creates one on
 // first login. OIDC users get an unusable password marker ("oidc:<sub>") so
 // they can only authenticate via OIDC, never via local password login.
-// ponytail: subject/groups live in the session, not new DB columns; add
-// admin_users.oidc_subject/groups columns if admin gating needs persistence.
 func LinkOrProvision(database *db.DB, email, subject string) (int64, error) {
+	return LinkOrProvisionWithGroups(database, email, subject, nil)
+}
+
+// LinkOrProvisionWithGroups links or provisions an OIDC user and syncs its
+// administrator flag from the Authelia groups claim.
+func LinkOrProvisionWithGroups(database *db.DB, email, subject string, groups []string) (int64, error) {
 	email = strings.TrimSpace(strings.ToLower(email))
 	if email == "" {
 		return 0, errors.New("email is required")
 	}
+	isAdmin := IsAdminGroup(groups)
 	if u, err := database.GetAdminUser(email); err == nil && u != nil {
+		if u.IsAdmin != isAdmin {
+			_ = database.UpdateAdminUserRole(u.ID, isAdmin)
+		}
 		return u.ID, nil
 	}
-	return database.CreateAdminUser(email, "oidc:"+subject)
+	return database.CreateUser(email, "oidc:"+subject, email, isAdmin)
 }

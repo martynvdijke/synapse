@@ -1,5 +1,5 @@
 // Authelia tab logic
-import type { AutheliaStatusResponse, AutheliaInstanceJSON, AutheliaAlert, TempAccessRule, AutheliaSyncResult, AutheliaSyncInstanceResult } from './types';
+import type { AutheliaStatusResponse, AutheliaInstanceJSON, AutheliaAlert, TempAccessRule, WhitelistResponse, AutheliaSyncResult, AutheliaSyncInstanceResult } from './types';
 import { esc, apiFetch, emptyRow } from './api';
 import { toast } from './toast';
 
@@ -51,10 +51,15 @@ function getInstanceQueryParam(): string {
     return selectedInstanceId ? '?instance_id=' + selectedInstanceId : '';
 }
 
+export function getSelectedInstanceId(): number {
+    return selectedInstanceId || 0;
+}
+
 export function loadAutheliaDashboard(): void {
     loadAutheliaStatus();
     loadAutheliaAlerts();
     loadAutheliaTempAccess();
+    loadAutheliaWhitelist();
 }
 
 function setAutheliaConfigured(configured: boolean): void {
@@ -167,6 +172,68 @@ export function revokeTempAccess(id: number): void {
         .then(function(r){return r.json();})
         .then(function() { toast('Access rule revoked', 'success'); loadAutheliaTempAccess(); })
         .catch(function(err: unknown) { if (err instanceof Error && err.message === 'not authenticated') return; toast('Failed to revoke rule', 'error'); });
+}
+
+export function loadAutheliaWhitelist(): void {
+    var tbody = document.getElementById('auth-whitelist-tbody');
+    if (!tbody) return;
+    var tb = tbody;
+    var qs = getInstanceQueryParam();
+    apiFetch('/api/authelia/whitelist' + qs)
+        .then(function(r) { return r.json() as Promise<WhitelistResponse & { error?: string }>; })
+        .then(function(d) {
+            if (d.error) {
+                tb.innerHTML = emptyRow(2, d.error);
+                return;
+            }
+            var entries = d.entries || [];
+            if (!entries.length) { tb.innerHTML = emptyRow(2, 'No allowlist entries'); return; }
+            tb.innerHTML = entries.map(function(ip) {
+                return '<tr>'
+                    + '<td data-label="IP / CIDR"><code>' + esc(ip) + '</code></td>'
+                    + '<td data-label="Action"><button type="button" class="btn btn-outline-danger btn-sm" data-action="remove-whitelist-ip" data-ip="' + esc(ip) + '">Remove</button></td>'
+                    + '</tr>';
+            }).join('');
+        })
+        .catch(function() {
+            tb.innerHTML = emptyRow(2, 'Could not load allowlist');
+        });
+}
+
+export function addWhitelistIP(): void {
+    var input = document.getElementById('wl-ip') as HTMLInputElement | null;
+    if (!input) return;
+    var inputEl = input;
+    var ip = inputEl.value.trim();
+    if (!ip) { toast('IP address or CIDR is required', 'error'); return; }
+    apiFetch('/api/authelia/whitelist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ip: ip, instance_id: getSelectedInstanceId() }),
+    })
+        .then(function(r) { return r.json() as Promise<{ error?: string; status?: string }>; })
+        .then(function(d) {
+            if (d.error) { toast(d.error, 'error'); return; }
+            toast(d.status === 'exists' ? 'IP already allowlisted' : 'IP added to allowlist', 'success');
+            inputEl.value = '';
+            loadAutheliaWhitelist();
+        })
+        .catch(function(err: unknown) { if (err instanceof Error && err.message === 'not authenticated') return; toast('Failed to add allowlist entry', 'error'); });
+}
+
+export function removeWhitelistIP(ip: string): void {
+    apiFetch('/api/authelia/whitelist/remove', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ip: ip, instance_id: getSelectedInstanceId() }),
+    })
+        .then(function(r) { return r.json() as Promise<{ error?: string; status?: string }>; })
+        .then(function(d) {
+            if (d.error) { toast(d.error, 'error'); return; }
+            toast('Removed from allowlist', 'success');
+            loadAutheliaWhitelist();
+        })
+        .catch(function(err: unknown) { if (err instanceof Error && err.message === 'not authenticated') return; toast('Failed to remove allowlist entry', 'error'); });
 }
 
 function renderSyncResult(d: AutheliaSyncResult, dryRun: boolean): void {

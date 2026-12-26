@@ -33,11 +33,19 @@ A single-binary web application that synchronizes Docker Compose containers and 
 - **Alert System** — Open alerts for uncovered domains when auto-sync is disabled
 - **Alert Resolution** — Resolve alerts from the dashboard
 
-### Temporary IP Access
-- **Create Temp Rules** — Grant temporary IP access to Authelia with expiration
-- **Duration Support** — Set access duration (e.g., "24h", "7d") or specific expiry time
-- **Auto-Cleanup** — Expired rules automatically cleaned up
+### Temporary IP Access & Allowlist
+- **Create Temp Rules** — Grant temporary IP/CIDR access to Authelia with expiration (supports `24h`, `7d`, `2w` durations or an RFC3339 `expires_at`)
+- **Live Config Writes** — Temporary and permanent allowlist changes write to `definitions.network.internal` in the target Authelia `configuration.yml`
+- **Permanent Allowlist** — Administrators can add/remove IP/CIDR entries that never expire
+- **Auto-Cleanup** — Expired rules are removed from the Authelia config and marked expired automatically
 - **Revoke Rules** — Manually revoke access before expiration
+
+### Users, Authelia Provisioning & Invite Codes
+- **Admin User Management** — Create/delete local accounts and grant/revoke administrator roles from Settings
+- **Authelia User Provisioning** — Optionally create the matching user in Authelia's `users_database.yml` using the configured argon2id password policy and groups
+- **Admin-Only Invite Codes** — Administrators generate single-use registration links that either expire at a chosen timestamp or never expire
+- **Self-Service Registration** — Invitees register at `/register`, become non-admin accounts, and are optionally provisioned into Authelia
+- **Admin Gating** — Local admins are flagged in the database; OIDC admins are determined by the Authelia `admins`/`admin` group
 
 ### Alerts
 - **Alert Rules** — Create rules for monitor downtime (`monitor_down_for`), container stops (`container_down`), stale syncs (`sync_stale`), and reconcile drift (`reconcile_drift`) with configurable thresholds and glob subjects
@@ -151,7 +159,15 @@ Open **[http://localhost:6270](http://localhost:6270)** and complete the initial
 - Browser flow: `GET /api/auth/oidc/login` → Authelia (Authorization Code + PKCE S256) → `GET /api/auth/oidc/callback` verifies `state`/`nonce` and the ID token (issuer, audience, expiry, RS256), requires `email_verified=true`, then links/provisions a local user by verified email and creates a session.
 - Mutation auth is OR: a valid OIDC session **or** a valid service-account bearer token (`Authorization: Bearer …`) authorizes `POST/PUT/PATCH/DELETE /api/*`. Service-token calls bypass NPM forward-auth; browser UI goes through OIDC after cutover.
 - Public reads (`GET /overview`, `GET /api/public/overview`, health/metrics, `GET /api/v1/trmnl/stats`) stay anonymous (200 without auth).
-- OIDC users get an unusable password marker and can only log in via OIDC.
+- OIDC users get an unusable password marker and can only log in via OIDC. Their Synapse administrator flag follows the Authelia `admins` (or `admin`) group claim.
+- Admin-only endpoints (user creation/deletion, invite codes, allowlist and temp-access changes) require either a local account with `is_admin=1`, an OIDC session in an admin group, or a bearer token owned by an administrator.
+
+### Invite-code registration
+
+1. An administrator opens Settings → Users & Invite Codes and generates an invite. Leave **Expires at** blank for a non-expiring invite, or choose a future timestamp. Optionally select an Authelia instance and comma-separated groups to also create the user in that instance's `users_database.yml`.
+2. Share the generated link (`/register?code=…`). The public invite endpoint validates that the code is unused, unrevoked and unexpired.
+3. The invitee creates a local non-admin account; the invite is marked used and cannot be redeemed again. Administrators can revoke unused invites at any time.
+4. Synapse writes Authelia users using the password policy parsed from `authentication_backend.file.password` (argon2id) and resolves `authentication_backend.file.path`; if the configured container path is not visible, it falls back to the same filename next to `configuration.yml`.
 
 ## API Endpoints
 
@@ -162,6 +178,15 @@ Open **[http://localhost:6270](http://localhost:6270)** and complete the initial
 | `GET` | `/api/check-setup` | Check if admin account exists |
 | `POST` | `/api/login` | Login or create initial admin account |
 | `POST` | `/api/logout` | Logout |
+| `GET` | `/api/auth/me` | Current authenticated principal and admin flag |
+| `GET` | `/api/auth/invites/:code` | Validate an invite code (public, for `/register`) |
+| `POST` | `/api/auth/register` | Redeem an invite code and create a non-admin account (public) |
+| `GET` | `/api/users` | List local users (admin only; password hashes omitted) |
+| `POST` | `/api/users` | Create a local user and optionally provision Authelia (admin only) |
+| `DELETE` | `/api/users/:id` | Delete a local user (admin only; cannot delete self/last admin) |
+| `GET` | `/api/invites` | List invite codes and derived status (admin only) |
+| `POST` | `/api/invites` | Generate a single-use invite, expiring or never (admin only) |
+| `POST` | `/api/invites/:id/revoke` | Revoke an unused invite (admin only) |
 | `GET` | `/api/auth/oidc/status` | OIDC enabled flag + issuer (public, no secrets) |
 | `GET` | `/api/auth/oidc/login` | Start Authelia OIDC login (redirect) |
 | `GET` | `/api/auth/oidc/callback` | OIDC callback (code exchange, session creation) |
@@ -212,9 +237,12 @@ Open **[http://localhost:6270](http://localhost:6270)** and complete the initial
 | `GET` | `/api/authelia/status` | Authelia integration status |
 | `GET` | `/api/authelia/alerts` | List open Authelia alerts |
 | `POST` | `/api/authelia/alerts/:id/resolve` | Resolve an alert |
-| `GET` | `/api/authelia/temp-access` | List temporary access rules |
-| `POST` | `/api/authelia/temp-access` | Create temporary access rule |
-| `POST` | `/api/authelia/temp-access/:id/revoke` | Revoke temporary access |
+| `GET` | `/api/authelia/temp-access?instance_id=` | List temporary access rules (cleans up expired entries) |
+| `POST` | `/api/authelia/temp-access` | Create temporary allowlist rule and write Authelia config (`ip`, `reason`, `duration`/`expires_at`, `instance_id`; admin only) |
+| `POST` | `/api/authelia/temp-access/:id/revoke` | Revoke temporary access and remove the IP from config when last active rule (admin only) |
+| `GET` | `/api/authelia/whitelist?instance_id=` | List permanent `definitions.network.internal` allowlist entries |
+| `POST` | `/api/authelia/whitelist` | Add a permanent IP/CIDR to Authelia's internal allowlist (admin only) |
+| `POST` | `/api/authelia/whitelist/remove` | Remove a permanent IP/CIDR from the allowlist (admin only) |
 | `POST` | `/api/authelia/sync` | Run Authelia config sync |
 
 ### Alerts
