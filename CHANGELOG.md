@@ -1,3 +1,10 @@
+# [1.39.0](https://github.com/martynvdijke/synapse/compare/v1.38.2...v1.39.0) (2026-12-26)
+
+
+### Features
+
+* **auth:** add admin user management, invite codes, and Authelia allowlists ([8cad56c](https://github.com/martynvdijke/synapse/commit/8cad56c307b0bbe0727084fa9e861ab3135f1673))
+
 ## [1.38.2](https://github.com/martynvdijke/synapse/compare/v1.38.1...v1.38.2) (2026-12-26)
 
 
