@@ -1,3 +1,11 @@
+# [1.40.0](https://github.com/martynvdijke/synapse/compare/v1.39.0...v1.40.0) (2026-12-27)
+
+
+### Features
+
+* **auth:** default invite codes to non-admin Authelia accounts ([aab0a80](https://github.com/martynvdijke/synapse/commit/aab0a809600b2c963bd2b4de094048377cad6668))
+* **sync:** reconcile drifted Uptime Kuma monitors during sync ([1d66cee](https://github.com/martynvdijke/synapse/commit/1d66cee1c273a12f90d5abca5552e173d0094eb2))
+
 # [1.39.0](https://github.com/martynvdijke/synapse/compare/v1.38.2...v1.39.0) (2026-12-26)
 
 
