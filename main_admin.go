@@ -165,6 +165,38 @@ func generateInviteCode() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
+// defaultAutheliaInstanceID returns the first enabled Authelia instance, or 0
+// when none is configured.
+func (app *App) defaultAutheliaInstanceID() int64 {
+	instances, err := app.database.GetEnabledAutheliaInstances()
+	if err != nil || len(instances) == 0 {
+		return 0
+	}
+	return instances[0].ID
+}
+
+// normalizeAutheliaGroups trims, drops empties and deduplicates the groups in
+// order. An empty result falls back to the normal non-admin "users" group.
+func normalizeAutheliaGroups(groups []string) []string {
+	out := make([]string, 0, len(groups))
+	seen := make(map[string]struct{}, len(groups))
+	for _, group := range groups {
+		g := strings.TrimSpace(group)
+		if g == "" {
+			continue
+		}
+		if _, ok := seen[g]; ok {
+			continue
+		}
+		seen[g] = struct{}{}
+		out = append(out, g)
+	}
+	if len(out) == 0 {
+		return []string{"users"}
+	}
+	return out
+}
+
 // resolveAutheliaConfigPath picks the target Authelia instance. An explicit
 // instance id wins; otherwise the first enabled instance is used, then any
 // instance, then the legacy settings path.
@@ -315,7 +347,7 @@ func (app *App) CreateAdminUser(c *gin.Context) {
 			Username:    username,
 			DisplayName: username,
 			Email:       email,
-			Groups:      input.AutheliaGroups,
+			Groups:      normalizeAutheliaGroups(input.AutheliaGroups),
 		}, input.Password)
 		if aerr != nil {
 			_ = app.database.DeleteAdminUser(userID)
@@ -389,7 +421,7 @@ func (app *App) CreateInvite(c *gin.Context) {
 		Note               string   `json:"note"`
 		ExpiresAt          string   `json:"expires_at"`
 		Duration           string   `json:"duration"`
-		AutheliaInstanceID int64    `json:"authelia_instance_id"`
+		AutheliaInstanceID *int64   `json:"authelia_instance_id"`
 		AutheliaGroups     []string `json:"authelia_groups"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
@@ -401,8 +433,14 @@ func (app *App) CreateInvite(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if input.AutheliaInstanceID > 0 {
-		if _, _, err := app.resolveAutheliaConfigPath(input.AutheliaInstanceID); err != nil {
+	var autheliaInstanceID int64
+	if input.AutheliaInstanceID == nil {
+		autheliaInstanceID = app.defaultAutheliaInstanceID()
+	} else {
+		autheliaInstanceID = *input.AutheliaInstanceID
+	}
+	if autheliaInstanceID > 0 {
+		if _, _, err := app.resolveAutheliaConfigPath(autheliaInstanceID); err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
@@ -442,8 +480,8 @@ func (app *App) CreateInvite(c *gin.Context) {
 		ExpiresAt:          expiresAt,
 		Note:               strings.TrimSpace(input.Note),
 		CreatedAt:          time.Now(),
-		AutheliaInstanceID: input.AutheliaInstanceID,
-		AutheliaGroups:     input.AutheliaGroups,
+		AutheliaInstanceID: autheliaInstanceID,
+		AutheliaGroups:     normalizeAutheliaGroups(input.AutheliaGroups),
 	}
 	if _, err := app.database.CreateInviteCode(inv); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -630,7 +668,7 @@ func (app *App) RegisterWithInvite(c *gin.Context) {
 			Username:    username,
 			DisplayName: username,
 			Email:       autheliaEmail,
-			Groups:      inv.AutheliaGroups,
+			Groups:      normalizeAutheliaGroups(inv.AutheliaGroups),
 		}, input.Password)
 		if aerr != nil {
 			_ = app.database.DeleteAdminUser(userID)

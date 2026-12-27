@@ -14,6 +14,8 @@ import (
 	"synapse/internal/auth"
 	"synapse/internal/authelia"
 	"synapse/internal/db"
+
+	"gopkg.in/yaml.v3"
 )
 
 func TestOIDCAdminGating_UsesAdminsGroup(t *testing.T) {
@@ -587,5 +589,209 @@ func TestAutheliaWhitelistAndTempAccess(t *testing.T) {
 	}
 	if !strings.Contains(w.Body.String(), `"status":"expired"`) {
 		t.Fatalf("expired rule not marked expired: %s", w.Body.String())
+	}
+}
+
+func decodeInviteJSON(t *testing.T, raw []byte) struct {
+	Code               string   `json:"code"`
+	AutheliaInstanceID int64    `json:"authelia_instance_id"`
+	AutheliaGroups     []string `json:"authelia_groups"`
+} {
+	t.Helper()
+	var inv struct {
+		Code               string   `json:"code"`
+		AutheliaInstanceID int64    `json:"authelia_instance_id"`
+		AutheliaGroups     []string `json:"authelia_groups"`
+	}
+	if err := json.Unmarshal(raw, &inv); err != nil {
+		t.Fatalf("decode invite: %v (%s)", err, string(raw))
+	}
+	return inv
+}
+
+func readAutheliaGroups(t *testing.T, usersPath, username string) []string {
+	t.Helper()
+	data, err := os.ReadFile(usersPath)
+	if err != nil {
+		t.Fatalf("read users db: %v", err)
+	}
+	var doc struct {
+		Users map[string]struct {
+			Groups []string `yaml:"groups"`
+		} `yaml:"users"`
+	}
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("parse users db: %v", err)
+	}
+	user, ok := doc.Users[username]
+	if !ok {
+		t.Fatalf("user %q missing from users db:\n%s", username, string(data))
+	}
+	return user.Groups
+}
+
+func hasGroup(groups []string, want string) bool {
+	for _, g := range groups {
+		if g == want {
+			return true
+		}
+	}
+	return false
+}
+
+func TestCreateInvite_DefaultsToAutheliaAndNormalGroup(t *testing.T) {
+	app, r := setupTest(t)
+	inst, _, usersPath := createAutheliaTestInstance(t, app)
+	adminSID := createTestSession(t, app)
+
+	req := authRequest(t, "POST", "/api/invites", `{"note":"automatic"}`, adminSID)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("create invite: %d %s", w.Code, w.Body.String())
+	}
+	inv := decodeInviteJSON(t, w.Body.Bytes())
+	if inv.AutheliaInstanceID != inst.ID {
+		t.Fatalf("default authelia_instance_id = %d, want %d", inv.AutheliaInstanceID, inst.ID)
+	}
+	if len(inv.AutheliaGroups) != 1 || inv.AutheliaGroups[0] != "users" {
+		t.Fatalf("default authelia_groups = %v, want [users]", inv.AutheliaGroups)
+	}
+
+	// Public invite info reports the same defaults.
+	req = httptest.NewRequest("GET", "/api/auth/invites/"+inv.Code, nil)
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("invite info: %d %s", w.Code, w.Body.String())
+	}
+	info := decodeInviteJSON(t, w.Body.Bytes())
+	if info.AutheliaInstanceID != inst.ID || len(info.AutheliaGroups) != 1 || info.AutheliaGroups[0] != "users" {
+		t.Fatalf("invite info defaults = %+v", info)
+	}
+
+	// Registration without a code is rejected and provisions nothing.
+	req = httptest.NewRequest("POST", "/api/auth/register", strings.NewReader(`{"username":"nobody","password":"password123","email":"nobody@example.com"}`))
+	req.Header.Set("Content-Type", "application/json")
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code < 400 || w.Code >= 500 {
+		t.Fatalf("register without code: expected 4xx, got %d: %s", w.Code, w.Body.String())
+	}
+	if exists, err := authelia.UserExists(inst.ConfigPath, "nobody"); err != nil || exists {
+		t.Fatalf("nobody should not exist in Authelia: exists=%v err=%v", exists, err)
+	}
+
+	// A nonexistent code is rejected and provisions nothing.
+	req = httptest.NewRequest("POST", "/api/auth/register", strings.NewReader(`{"code":"does-not-exist","username":"ghost","password":"password123","email":"ghost@example.com"}`))
+	req.Header.Set("Content-Type", "application/json")
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code < 400 || w.Code >= 500 {
+		t.Fatalf("register with bad code: expected 4xx, got %d: %s", w.Code, w.Body.String())
+	}
+	if exists, err := authelia.UserExists(inst.ConfigPath, "ghost"); err != nil || exists {
+		t.Fatalf("ghost should not exist in Authelia: exists=%v err=%v", exists, err)
+	}
+
+	// Valid invite creates a non-admin local user and a normal Authelia user.
+	regBody := fmt.Sprintf(`{"code":%q,"username":"invitee","password":"password123","email":"invitee@example.com"}`, inv.Code)
+	req = httptest.NewRequest("POST", "/api/auth/register", strings.NewReader(regBody))
+	req.Header.Set("Content-Type", "application/json")
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("register with invite: %d %s", w.Code, w.Body.String())
+	}
+	u, err := app.database.GetAdminUser("invitee")
+	if err != nil || u == nil {
+		t.Fatalf("local invitee missing: %v", err)
+	}
+	if u.IsAdmin {
+		t.Fatalf("invitee should be non-admin: %+v", u)
+	}
+	if exists, err := authelia.UserExists(inst.ConfigPath, "invitee"); err != nil || !exists {
+		t.Fatalf("invitee missing from Authelia: exists=%v err=%v", exists, err)
+	}
+	userDBData, err := os.ReadFile(usersPath)
+	if err != nil {
+		t.Fatalf("read users db: %v", err)
+	}
+	userDBText := string(userDBData)
+	for _, want := range []string{"invitee:", "invitee@example.com", "- users", "$argon2id$"} {
+		if !strings.Contains(userDBText, want) {
+			t.Fatalf("Authelia users db missing %q:\n%s", want, userDBText)
+		}
+	}
+	groups := readAutheliaGroups(t, usersPath, "invitee")
+	if !hasGroup(groups, "users") || hasGroup(groups, "admins") {
+		t.Fatalf("invitee groups = %v, want users without admins", groups)
+	}
+
+	// The invite is single-use.
+	req = httptest.NewRequest("POST", "/api/auth/register", strings.NewReader(fmt.Sprintf(`{"code":%q,"username":"invitee2","password":"password123"}`, inv.Code)))
+	req.Header.Set("Content-Type", "application/json")
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("reused invite: expected 400, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestCreateInvite_ExplicitZeroStaysLocalOnly(t *testing.T) {
+	app, r := setupTest(t)
+	inst, _, usersPath := createAutheliaTestInstance(t, app)
+	adminSID := createTestSession(t, app)
+
+	req := authRequest(t, "POST", "/api/invites", `{"note":"local","authelia_instance_id":0}`, adminSID)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("create local invite: %d %s", w.Code, w.Body.String())
+	}
+	inv := decodeInviteJSON(t, w.Body.Bytes())
+	if inv.AutheliaInstanceID != 0 {
+		t.Fatalf("explicit zero authelia_instance_id = %d, want 0", inv.AutheliaInstanceID)
+	}
+
+	regBody := fmt.Sprintf(`{"code":%q,"username":"localonly","password":"password123","email":"localonly@example.com"}`, inv.Code)
+	req = httptest.NewRequest("POST", "/api/auth/register", strings.NewReader(regBody))
+	req.Header.Set("Content-Type", "application/json")
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("register local invite: %d %s", w.Code, w.Body.String())
+	}
+	u, err := app.database.GetAdminUser("localonly")
+	if err != nil || u == nil || u.IsAdmin {
+		t.Fatalf("localonly user = %+v, %v", u, err)
+	}
+	if exists, err := authelia.UserExists(inst.ConfigPath, "localonly"); err != nil || exists {
+		t.Fatalf("localonly should not exist in Authelia: exists=%v err=%v", exists, err)
+	}
+	userDBData, _ := os.ReadFile(usersPath)
+	if strings.Contains(string(userDBData), "localonly:") {
+		t.Fatalf("localonly leaked into Authelia users db:\n%s", string(userDBData))
+	}
+}
+
+func TestAdminCreateUser_DefaultAutheliaGroup(t *testing.T) {
+	app, r := setupTest(t)
+	inst, _, usersPath := createAutheliaTestInstance(t, app)
+	adminSID := createTestSession(t, app)
+
+	body := fmt.Sprintf(`{"username":"dave","password":"password123","email":"dave@example.com","is_admin":false,"authelia_instance_id":%d}`, inst.ID)
+	req := authRequest(t, "POST", "/api/users", body, adminSID)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("create user dave: %d %s", w.Code, w.Body.String())
+	}
+	if exists, err := authelia.UserExists(inst.ConfigPath, "dave"); err != nil || !exists {
+		t.Fatalf("dave missing from Authelia: exists=%v err=%v", exists, err)
+	}
+	groups := readAutheliaGroups(t, usersPath, "dave")
+	if len(groups) != 1 || groups[0] != "users" {
+		t.Fatalf("dave groups = %v, want [users]", groups)
 	}
 }

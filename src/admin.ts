@@ -8,6 +8,7 @@ let initialized = false;
 let currentUserID = 0;
 let invitesCache: InviteCode[] = [];
 let lastCreatedInvite: InviteCode | null = null;
+let inviteInstanceDefaultApplied = false;
 
 function inputValue(id: string): string {
     var el = document.getElementById(id) as HTMLInputElement | null;
@@ -40,6 +41,10 @@ function populateInstanceSelects(instances: AutheliaInstanceJSON[]): void {
         sel.innerHTML = html;
         if (prev && Array.prototype.some.call(sel.options, function(o: HTMLOptionElement) { return o.value === prev; })) {
             sel.value = prev;
+        }
+        if (id === 'invite-authelia-instance' && !inviteInstanceDefaultApplied && (instances || []).length > 0 && (!prev || prev === '0')) {
+            sel.value = String(instances[0].id);
+            inviteInstanceDefaultApplied = true;
         }
     });
 }
