@@ -1686,3 +1686,270 @@ func TestMonitorIndexAdoptsUnmanagedByName(t *testing.T) {
 		t.Fatalf("expected legacy monitor adopted by name, got %+v", got)
 	}
 }
+
+// --- sync drift reconciliation ---
+
+func TestRunDockerSyncUpdatesDriftedMonitor(t *testing.T) {
+	d := setupTestDB(t)
+
+	existing := []kuma.KumaMonitor{{
+		ID: 101, Name: "nginx-web", Type: "http",
+		URL: "http://nginx-web:80/old", Interval: 60,
+	}}
+	fake := kumatest.New()
+	fake.MonitorsFn = func(context.Context) ([]kuma.KumaMonitor, error) {
+		return existing, nil
+	}
+	var nextAdd int
+	fake.AddMonitorFn = func(context.Context, kuma.MonitorSpec) (int, error) {
+		nextAdd++
+		return 200 + nextAdd, nil
+	}
+	c := kuma.InstanceResult{InstanceID: 1, Name: "kuma-1", Client: fake}
+
+	var events []Progress
+	run := RunDockerSync(context.Background(), "../../testdata/docker-compose.yml", []kuma.InstanceResult{c}, d, func(p Progress) {
+		events = append(events, p)
+	})
+
+	if run.Status != "completed" {
+		t.Fatalf("expected completed, got %q (err=%q)", run.Status, run.ErrorMessage)
+	}
+	if run.Updated != 1 {
+		t.Errorf("expected Updated==1, got %d", run.Updated)
+	}
+
+	var edits []kumatest.Call
+	adds := 0
+	for _, call := range fake.Calls() {
+		switch call.Method {
+		case "EditMonitor":
+			edits = append(edits, call)
+		case "AddMonitor":
+			adds++
+		}
+	}
+	if len(edits) != 1 {
+		t.Fatalf("expected exactly 1 EditMonitor call, got %d", len(edits))
+	}
+	edit := edits[0]
+	if edit.MonitorID != 101 {
+		t.Errorf("expected EditMonitor ID 101, got %d", edit.MonitorID)
+	}
+	if edit.Spec.URL != "http://nginx-web:80/health" {
+		t.Errorf("expected updated URL http://nginx-web:80/health, got %q", edit.Spec.URL)
+	}
+	if edit.Spec.Interval != 30 {
+		t.Errorf("expected updated interval 30, got %d", edit.Spec.Interval)
+	}
+	if edit.Spec.Description != "synapse:http:web" {
+		t.Errorf("expected description synapse:http:web, got %q", edit.Spec.Description)
+	}
+	if adds != 5 {
+		t.Errorf("expected 5 AddMonitor calls (6 services - 1 updated), got %d", adds)
+	}
+
+	mons, err := d.GetMonitors()
+	if err != nil {
+		t.Fatalf("GetMonitors: %v", err)
+	}
+	found := false
+	for _, m := range mons {
+		if m.Name == "nginx-web" && m.KumaInstanceID == 1 {
+			found = true
+			if m.URL != "http://nginx-web:80/health" {
+				t.Errorf("expected DB URL updated, got %q", m.URL)
+			}
+			if m.KumaID != 101 {
+				t.Errorf("expected DB KumaID 101, got %d", m.KumaID)
+			}
+		}
+	}
+	if !found {
+		t.Error("expected nginx-web monitor row in DB")
+	}
+
+	if len(events) == 0 {
+		t.Fatal("expected progress events")
+	}
+	if last := events[len(events)-1]; last.Updated != 1 {
+		t.Errorf("expected final progress Updated==1, got %d", last.Updated)
+	}
+}
+
+func TestRunDockerSyncSkipsUpToDateMonitor(t *testing.T) {
+	d := setupTestDB(t)
+
+	existing := []kuma.KumaMonitor{{
+		ID: 101, Name: "nginx-web", Type: "http",
+		URL: "http://nginx-web:80/health", Interval: 30,
+	}}
+	fake := kumatest.New()
+	fake.MonitorsFn = func(context.Context) ([]kuma.KumaMonitor, error) {
+		return existing, nil
+	}
+	var nextAdd int
+	fake.AddMonitorFn = func(context.Context, kuma.MonitorSpec) (int, error) {
+		nextAdd++
+		return 200 + nextAdd, nil
+	}
+	c := kuma.InstanceResult{InstanceID: 1, Name: "kuma-1", Client: fake}
+
+	run := RunDockerSync(context.Background(), "../../testdata/docker-compose.yml", []kuma.InstanceResult{c}, d, func(p Progress) {})
+
+	if run.Status != "completed" {
+		t.Fatalf("expected completed, got %q (err=%q)", run.Status, run.ErrorMessage)
+	}
+	if run.Updated != 0 {
+		t.Errorf("expected Updated==0, got %d", run.Updated)
+	}
+	if run.Skipped < 1 {
+		t.Errorf("expected at least 1 skipped, got %d", run.Skipped)
+	}
+	var edits, adds int
+	for _, call := range fake.Calls() {
+		switch call.Method {
+		case "EditMonitor":
+			edits++
+		case "AddMonitor":
+			adds++
+		}
+	}
+	if edits != 0 {
+		t.Errorf("expected no EditMonitor calls, got %d", edits)
+	}
+	if adds != 5 {
+		t.Errorf("expected 5 AddMonitor calls, got %d", adds)
+	}
+}
+
+func TestRunDockerSyncCreateSpecsIntervals(t *testing.T) {
+	d := setupTestDB(t)
+
+	fake := kumatest.New()
+	fake.MonitorsFn = func(context.Context) ([]kuma.KumaMonitor, error) {
+		return nil, nil
+	}
+	var nextAdd int
+	fake.AddMonitorFn = func(context.Context, kuma.MonitorSpec) (int, error) {
+		nextAdd++
+		return 100 + nextAdd, nil
+	}
+	c := kuma.InstanceResult{InstanceID: 1, Name: "kuma-1", Client: fake}
+
+	run := RunDockerSync(context.Background(), "../../testdata/docker-compose.yml", []kuma.InstanceResult{c}, d, func(p Progress) {})
+	if run.Status != "completed" {
+		t.Fatalf("expected completed, got %q (err=%q)", run.Status, run.ErrorMessage)
+	}
+
+	specs := map[string]kuma.MonitorSpec{}
+	for _, call := range fake.Calls() {
+		if call.Method == "AddMonitor" {
+			specs[call.Spec.Name] = call.Spec
+		}
+	}
+	if len(specs) != 6 {
+		t.Fatalf("expected 6 AddMonitor specs, got %d", len(specs))
+	}
+
+	web, ok := specs["nginx-web"]
+	if !ok {
+		t.Fatal("missing spec for nginx-web")
+	}
+	if web.Type != "http" || web.URL != "http://nginx-web:80/health" || web.Interval != 30 {
+		t.Errorf("unexpected web spec: %+v", web)
+	}
+
+	dbSpec, ok := specs["db"]
+	if !ok {
+		t.Fatal("missing spec for db")
+	}
+	if dbSpec.Type != "docker" || dbSpec.DockerContainer != "db" || dbSpec.Interval != 10 {
+		t.Errorf("unexpected db spec: %+v", dbSpec)
+	}
+
+	worker, ok := specs["worker"]
+	if !ok {
+		t.Fatal("missing spec for worker")
+	}
+	if worker.Type != "http" || worker.URL != "http://worker:9090/ready" || worker.Interval != 15 {
+		t.Errorf("unexpected worker spec: %+v", worker)
+	}
+}
+
+func TestRunNPMSyncUpdatesDriftedMonitor(t *testing.T) {
+	d := setupTestDB(t)
+
+	npmClient := mockNpmClient(t, 1, []npm.ProxyEntry{
+		{CNAME: "existing.example.com", Container: "existing", Host: "10.0.0.1", Port: 80, Protocol: "http"},
+	})
+
+	existing := []kuma.KumaMonitor{{
+		ID: 100, Name: "existing.example.com", Type: "http",
+		URL: "http://old.example.com", Interval: 60,
+	}}
+	fake := kumatest.New()
+	fake.MonitorsFn = func(context.Context) ([]kuma.KumaMonitor, error) {
+		return existing, nil
+	}
+	var addCalls int
+	fake.AddMonitorFn = func(context.Context, kuma.MonitorSpec) (int, error) {
+		addCalls++
+		return 500 + addCalls, nil
+	}
+	kumaClient := kuma.InstanceResult{InstanceID: 1, Name: "kuma-1", Client: fake}
+
+	run := RunNPMSync(context.Background(), []npm.InstanceClient{npmClient}, []kuma.InstanceResult{kumaClient}, d, func(p Progress) {})
+
+	if run.Status != "completed" {
+		t.Fatalf("expected completed, got %q (err=%q)", run.Status, run.ErrorMessage)
+	}
+	if run.Updated != 1 {
+		t.Errorf("expected Updated==1, got %d", run.Updated)
+	}
+
+	var edits []kumatest.Call
+	for _, call := range fake.Calls() {
+		if call.Method == "AddMonitor" {
+			addCalls++
+		}
+		if call.Method == "EditMonitor" {
+			edits = append(edits, call)
+		}
+	}
+	if len(edits) != 1 {
+		t.Fatalf("expected exactly 1 EditMonitor call, got %d", len(edits))
+	}
+	if edits[0].MonitorID != 100 {
+		t.Errorf("expected EditMonitor ID 100, got %d", edits[0].MonitorID)
+	}
+	if edits[0].Spec.URL != "http://existing.example.com" {
+		t.Errorf("expected URL http://existing.example.com, got %q", edits[0].Spec.URL)
+	}
+	if edits[0].Spec.Description != "synapse:http:existing.example.com" {
+		t.Errorf("expected description synapse:http:existing.example.com, got %q", edits[0].Spec.Description)
+	}
+	if addCalls != 0 {
+		t.Errorf("expected 0 AddMonitor calls, got %d", addCalls)
+	}
+
+	mons, err := d.GetMonitors()
+	if err != nil {
+		t.Fatalf("GetMonitors: %v", err)
+	}
+	found := false
+	for _, m := range mons {
+		if m.Name == "existing.example.com" && m.KumaInstanceID == 1 {
+			found = true
+			if m.URL != "http://existing.example.com" {
+				t.Errorf("expected DB URL updated, got %q", m.URL)
+			}
+			if m.KumaID != 100 {
+				t.Errorf("expected DB KumaID 100, got %d", m.KumaID)
+			}
+		}
+	}
+	if !found {
+		t.Error("expected existing.example.com monitor row in DB")
+	}
+}

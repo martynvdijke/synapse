@@ -14,13 +14,14 @@ A single-binary web application that synchronizes Docker Compose containers and 
 
 ### Docker Compose Sync
 - **Service Discovery** — Parse docker-compose files and discover all defined services
-- **Automatic Monitor Creation** — Create HTTP monitors in Uptime Kuma for each service
+- **Automatic Monitor Creation** — Create HTTP monitors in Uptime Kuma for each service, honoring compose healthcheck URLs and intervals
+- **Drift Reconciliation** — Update existing monitors whose URL, type, or interval drifted from the compose definition
 - **Status Tracking** — View which services are monitored and their current status
 - **Duplicate Detection** — Avoid creating duplicate monitors
 
 ### Nginx Proxy Manager Sync
 - **Proxy Host Discovery** — Fetch all proxy hosts from NPM API
-- **Automatic Monitor Creation** — Create HTTP monitors for each proxy host
+- **Automatic Monitor Creation** — Create HTTP monitors for each proxy host, repairing drifted monitor targets on later syncs
 - **Monitor Status** — View proxy hosts with their current Uptime Kuma monitoring status
 - **Connection Testing** — Test NPM connectivity and credentials
 
@@ -164,9 +165,9 @@ Open **[http://localhost:6270](http://localhost:6270)** and complete the initial
 
 ### Invite-code registration
 
-1. An administrator opens Settings → Users & Invite Codes and generates an invite. Leave **Expires at** blank for a non-expiring invite, or choose a future timestamp. Optionally select an Authelia instance and comma-separated groups to also create the user in that instance's `users_database.yml`.
+1. An administrator opens Settings → Users & Invite Codes and generates an invite. Leave **Expires at** blank for a non-expiring invite, or choose a future timestamp. When Authelia is configured the invite targets the first enabled Authelia instance by default (select **None** for a local-only account), and the Authelia groups default to the normal non-admin `users` group.
 2. Share the generated link (`/register?code=…`). The public invite endpoint validates that the code is unused, unrevoked and unexpired.
-3. The invitee creates a local non-admin account; the invite is marked used and cannot be redeemed again. Administrators can revoke unused invites at any time.
+3. The invitee creates a non-admin account using that code; the invite is marked used and cannot be redeemed again, and the same account is provisioned in Authelia when the invite targets an instance. Administrators can revoke unused invites at any time. Without a valid unused code no public Authelia account is created.
 4. Synapse writes Authelia users using the password policy parsed from `authentication_backend.file.password` (argon2id) and resolves `authentication_backend.file.path`; if the configured container path is not visible, it falls back to the same filename next to `configuration.yml`.
 
 ## API Endpoints
@@ -205,9 +206,9 @@ Open **[http://localhost:6270](http://localhost:6270)** and complete the initial
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `POST` | `/api/sync/docker` | Trigger Docker service sync |
-| `POST` | `/api/sync/npm` | Trigger NPM proxy sync |
-| `GET` | `/api/sync/progress` | SSE stream for sync progress |
+| `POST` | `/api/sync/docker` | Trigger Docker service sync (create missing monitors, repair drifted URL/type/interval, apply healthcheck intervals) |
+| `POST` | `/api/sync/npm` | Trigger NPM proxy sync (create missing monitors, repair drifted targets) |
+| `GET` | `/api/sync/progress` | SSE stream for sync progress (includes `updated` count) |
 | `GET` | `/api/sync/history?source=docker\|npm` | Sync run history |
 | `POST` | `/api/reconcile` | Run reconciliation (`{dry_run, service}` — dry run default) |
 | `GET` | `/api/reconcile/runs` | Reconcile run history |

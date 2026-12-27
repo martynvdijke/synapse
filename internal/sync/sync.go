@@ -229,10 +229,33 @@ type Progress struct {
 	Status  string `json:"status"`
 	Message string `json:"message"`
 	Added   int    `json:"added"`
+	Updated int    `json:"updated,omitempty"`
 	Skipped int    `json:"skipped"`
 	Failed  int    `json:"failed"`
 	RunID   int64  `json:"run_id"`
 	Source  string `json:"source"`
+}
+
+// syncMonitorDrift lists fields where a live Kuma monitor differs from the
+// desired sync state. Unlike monitorDrift (used by reconcile, which owns every
+// managed monitor), unknown or empty live fields mean "no opinion": legacy or
+// adopted monitors with only a Name and Type are never forcibly edited, but
+// real drift is still detected.
+func syncMonitorDrift(live kuma.KumaMonitor, monitorType, url, container string, interval int) []string {
+	var d []string
+	if live.Type != monitorType {
+		d = append(d, "type")
+	}
+	if monitorType == "http" && live.URL != "" && live.URL != url {
+		d = append(d, "url")
+	}
+	if monitorType == "docker" && live.DockerContainer != "" && live.DockerContainer != container {
+		d = append(d, "docker_container")
+	}
+	if live.Interval > 0 && interval > 0 && live.Interval != interval {
+		d = append(d, "interval")
+	}
+	return d
 }
 
 type ProgressFn func(p Progress)
@@ -710,6 +733,7 @@ func RunDockerSync(ctx context.Context, composePath string, instances []kuma.Ins
 	}
 
 	added := 0
+	updated := 0
 	skipped := 0
 	failed := 0
 	current := 0
@@ -720,15 +744,7 @@ func RunDockerSync(ctx context.Context, composePath string, instances []kuma.Ins
 			displayName = name
 		}
 
-		url := ParseHealthcheck(name, svc)
-		monitorType := "http"
-		if url == "" {
-			monitorType = "docker"
-		}
-		containerID := svc.ContainerName
-		if containerID == "" {
-			containerID = name
-		}
+		monitorType, url, containerID, interval := desiredMonitor(name, svc)
 		eid := ExternalID{Type: monitorType, Service: name}
 
 		for _, st := range states {
@@ -739,39 +755,98 @@ func RunDockerSync(ctx context.Context, composePath string, instances []kuma.Ins
 			}
 
 			if found := st.idx.Find(eid, displayName); found != nil {
-				skipped++
-				// Key the matched monitor in the DB too, so a name/external-id
-				// adoption is never re-created later.
+				drift := syncMonitorDrift(*found, monitorType, url, containerID, interval)
+				if len(drift) == 0 {
+					skipped++
+					// Key the matched monitor in the DB too, so a name/external-id
+					// adoption is never re-created later.
+					if uerr := database.UpsertMonitor(&db.Monitor{
+						Name:            displayName,
+						ServiceName:     name,
+						MonitorType:     monitorType,
+						URL:             url,
+						DockerContainer: svc.ContainerName,
+						KumaID:          found.ID,
+						KumaInstanceID:  st.ID,
+						CreatedAt:       time.Now(),
+					}); uerr != nil {
+						logging.LogWarn("sync", "Failed to record matched monitor",
+							slog.String("service", displayName),
+							slog.Int("instance_id", st.ID),
+							slog.String("error", uerr.Error()),
+						)
+					}
+					emit(Progress{RunID: id, Source: "docker", Total: totalWork, Current: current,
+						Status: "skipping", Message: fmt.Sprintf("Skipping %s on instance %d (already exists)", displayName, st.ID),
+						Added: added, Updated: updated, Skipped: skipped, Failed: failed})
+					continue
+				}
+
+				spec := kuma.MonitorSpec{
+					Type:         monitorType,
+					Name:         displayName,
+					Description:  Marker(monitorType, name),
+					Interval:     interval,
+					DockerHostID: st.dockerHostID,
+				}
+				if monitorType == "http" {
+					spec.URL = url
+				} else {
+					spec.DockerContainer = containerID
+				}
+				if eerr := st.API.EditMonitor(ctx, found.ID, spec); eerr != nil {
+					failed++
+					st.fail("update %s: %v", displayName, eerr)
+					logging.LogError("sync", "Failed to update monitor for service",
+						slog.String("service", displayName),
+						slog.Int("instance_id", st.ID),
+						slog.String("error", eerr.Error()),
+					)
+					emit(Progress{RunID: id, Source: "docker", Total: totalWork, Current: current,
+						Status: "error", Message: fmt.Sprintf("Failed to update: %s on instance %d - %v", displayName, st.ID, eerr),
+						Added: added, Updated: updated, Skipped: skipped, Failed: failed})
+					continue
+				}
+				updated++
 				if uerr := database.UpsertMonitor(&db.Monitor{
 					Name:            displayName,
 					ServiceName:     name,
 					MonitorType:     monitorType,
 					URL:             url,
-					DockerContainer: svc.ContainerName,
+					DockerContainer: containerID,
 					KumaID:          found.ID,
 					KumaInstanceID:  st.ID,
 					CreatedAt:       time.Now(),
 				}); uerr != nil {
-					logging.LogWarn("sync", "Failed to record matched monitor",
+					logging.LogWarn("sync", "Failed to record updated monitor",
 						slog.String("service", displayName),
 						slog.Int("instance_id", st.ID),
 						slog.String("error", uerr.Error()),
 					)
 				}
+				logging.LogInfo("sync", "Updated monitor for service",
+					slog.String("service", displayName),
+					slog.String("monitor_type", monitorType),
+					slog.Int("instance_id", st.ID),
+					slog.Int("updated", updated),
+					slog.Int("skipped", skipped),
+					slog.Int("failed", failed),
+				)
 				emit(Progress{RunID: id, Source: "docker", Total: totalWork, Current: current,
-					Status: "skipping", Message: fmt.Sprintf("Skipping %s on instance %d (already exists)", displayName, st.ID),
-					Added: added, Skipped: skipped, Failed: failed})
+					Status: "updated", Message: fmt.Sprintf("Updated %s on instance %d", displayName, st.ID),
+					Added: added, Updated: updated, Skipped: skipped, Failed: failed})
 				continue
 			}
 
 			emit(Progress{RunID: id, Source: "docker", Total: totalWork, Current: current,
 				Status: "adding", Message: fmt.Sprintf("Adding %s to instance %d...", displayName, st.ID),
-				Added: added, Skipped: skipped, Failed: failed})
+				Added: added, Updated: updated, Skipped: skipped, Failed: failed})
 
 			spec := kuma.MonitorSpec{
 				Type:         monitorType,
 				Name:         displayName,
 				Description:  Marker(monitorType, name),
+				Interval:     interval,
 				Tags:         []string{SynapseTagName},
 				DockerHostID: st.dockerHostID,
 			}
@@ -792,17 +867,19 @@ func RunDockerSync(ctx context.Context, composePath string, instances []kuma.Ins
 				)
 				emit(Progress{RunID: id, Source: "docker", Total: totalWork, Current: current,
 					Status: "error", Message: fmt.Sprintf("Failed: %s on instance %d - %v", displayName, st.ID, aerr),
-					Added: added, Skipped: skipped, Failed: failed})
+					Added: added, Updated: updated, Skipped: skipped, Failed: failed})
 				continue
 			}
 
 			added++
 			st.idx.Add(kuma.KumaMonitor{ID: kumaID, Name: displayName, Type: monitorType, URL: url, DockerContainer: containerID})
+			applyDefaultKumaTags(database, st.ID, kumaID)
 			logging.LogInfo("sync", "Added monitor for service",
 				slog.String("service", displayName),
 				slog.String("monitor_type", monitorType),
 				slog.Int("instance_id", st.ID),
 				slog.Int("added", added),
+				slog.Int("updated", updated),
 				slog.Int("skipped", skipped),
 				slog.Int("failed", failed),
 			)
@@ -825,20 +902,21 @@ func RunDockerSync(ctx context.Context, composePath string, instances []kuma.Ins
 			}
 			emit(Progress{RunID: id, Source: "docker", Total: totalWork, Current: current,
 				Status: "added", Message: fmt.Sprintf("Added %s to instance %d", displayName, st.ID),
-				Added: added, Skipped: skipped, Failed: failed})
+				Added: added, Updated: updated, Skipped: skipped, Failed: failed})
 		}
 	}
 
 	status, instanceErrors := summariseOutcome(states)
 	errMsg := outcomeMessage(states, instanceErrors, failed)
 
-	if ferr := database.FinishSyncRunWithErrors(id, status, added, skipped, failed, errMsg, instanceErrors); ferr != nil {
+	if ferr := database.FinishSyncRunWithUpdatedErrors(id, status, added, updated, skipped, failed, errMsg, instanceErrors); ferr != nil {
 		logging.LogWarn("sync", "Failed to finish Docker sync run", slog.String("error", ferr.Error()))
 	}
 
 	run.Status = status
 	run.FinishedAt = new(time.Now())
 	run.Added = added
+	run.Updated = updated
 	run.Skipped = skipped
 	run.Failed = failed
 	run.ErrorMessage = errMsg
@@ -847,6 +925,7 @@ func RunDockerSync(ctx context.Context, composePath string, instances []kuma.Ins
 	logging.LogInfo("sync", "Docker sync complete",
 		slog.String("status", status),
 		slog.Int("added", added),
+		slog.Int("updated", updated),
 		slog.Int("skipped", skipped),
 		slog.Int("failed", failed),
 		slog.Int("instance_errors", len(instanceErrors)),
@@ -855,7 +934,7 @@ func RunDockerSync(ctx context.Context, composePath string, instances []kuma.Ins
 
 	emit(Progress{RunID: id, Source: "docker", Total: totalWork, Current: totalWork,
 		Status: status, Message: "Docker sync complete",
-		Added: added, Skipped: skipped, Failed: failed})
+		Added: added, Updated: updated, Skipped: skipped, Failed: failed})
 
 	return run
 }
@@ -960,6 +1039,7 @@ func RunNPMSync(ctx context.Context, npmClients []npm.InstanceClient, instances 
 	}
 
 	added := 0
+	updated := 0
 	skipped := 0
 	failed := 0
 	current := 0
@@ -972,6 +1052,7 @@ func RunNPMSync(ctx context.Context, npmClients []npm.InstanceClient, instances 
 			serviceName = cname
 		}
 		eid := ExternalID{Type: "http", Service: cname}
+		desiredURL := fmt.Sprintf("http://%s", cname)
 
 		for _, st := range states {
 			current++
@@ -980,36 +1061,85 @@ func RunNPMSync(ctx context.Context, npmClients []npm.InstanceClient, instances 
 			}
 
 			if found := st.idx.Find(eid, cname); found != nil {
-				skipped++
+				drift := syncMonitorDrift(*found, "http", desiredURL, "", 0)
+				if len(drift) == 0 {
+					skipped++
+					if uerr := database.UpsertMonitor(&db.Monitor{
+						Name:           cname,
+						ServiceName:    serviceName,
+						MonitorType:    "http",
+						URL:            desiredURL,
+						KumaID:         found.ID,
+						KumaInstanceID: st.ID,
+						CreatedAt:      time.Now(),
+					}); uerr != nil {
+						logging.LogWarn("sync", "Failed to record matched monitor",
+							slog.String("cname", cname),
+							slog.Int("instance_id", st.ID),
+							slog.String("error", uerr.Error()),
+						)
+					}
+					emit(Progress{RunID: id, Source: "npm", Total: totalWork, Current: current,
+						Status: "skipping", Message: fmt.Sprintf("Skipping %s on instance %d (already exists)", cname, st.ID),
+						Added: added, Updated: updated, Skipped: skipped, Failed: failed})
+					continue
+				}
+
+				if eerr := st.API.EditMonitor(ctx, found.ID, kuma.MonitorSpec{
+					Type:        "http",
+					Name:        cname,
+					URL:         desiredURL,
+					Description: Marker("http", cname),
+				}); eerr != nil {
+					failed++
+					st.fail("update %s: %v", cname, eerr)
+					logging.LogError("sync", "Failed to update monitor for NPM entry",
+						slog.String("cname", cname),
+						slog.Int("instance_id", st.ID),
+						slog.String("error", eerr.Error()),
+					)
+					emit(Progress{RunID: id, Source: "npm", Total: totalWork, Current: current,
+						Status: "error", Message: fmt.Sprintf("Failed to update: %s on instance %d - %v", cname, st.ID, eerr),
+						Added: added, Updated: updated, Skipped: skipped, Failed: failed})
+					continue
+				}
+				updated++
 				if uerr := database.UpsertMonitor(&db.Monitor{
 					Name:           cname,
 					ServiceName:    serviceName,
 					MonitorType:    "http",
-					URL:            fmt.Sprintf("http://%s", cname),
+					URL:            desiredURL,
 					KumaID:         found.ID,
 					KumaInstanceID: st.ID,
 					CreatedAt:      time.Now(),
 				}); uerr != nil {
-					logging.LogWarn("sync", "Failed to record matched monitor",
+					logging.LogWarn("sync", "Failed to record updated monitor",
 						slog.String("cname", cname),
 						slog.Int("instance_id", st.ID),
 						slog.String("error", uerr.Error()),
 					)
 				}
+				logging.LogInfo("sync", "Updated monitor for NPM entry",
+					slog.String("cname", cname),
+					slog.Int("instance_id", st.ID),
+					slog.Int("updated", updated),
+					slog.Int("skipped", skipped),
+					slog.Int("failed", failed),
+				)
 				emit(Progress{RunID: id, Source: "npm", Total: totalWork, Current: current,
-					Status: "skipping", Message: fmt.Sprintf("Skipping %s on instance %d (already exists)", cname, st.ID),
-					Added: added, Skipped: skipped, Failed: failed})
+					Status: "updated", Message: fmt.Sprintf("Updated %s on instance %d", cname, st.ID),
+					Added: added, Updated: updated, Skipped: skipped, Failed: failed})
 				continue
 			}
 
 			emit(Progress{RunID: id, Source: "npm", Total: totalWork, Current: current,
 				Status: "adding", Message: fmt.Sprintf("Adding %s to instance %d...", cname, st.ID),
-				Added: added, Skipped: skipped, Failed: failed})
+				Added: added, Updated: updated, Skipped: skipped, Failed: failed})
 
 			kumaID, aerr := st.API.AddMonitor(ctx, kuma.MonitorSpec{
 				Type:        "http",
 				Name:        cname,
-				URL:         fmt.Sprintf("http://%s", cname),
+				URL:         desiredURL,
 				Description: Marker("http", cname),
 				Tags:        []string{SynapseTagName},
 			})
@@ -1023,16 +1153,18 @@ func RunNPMSync(ctx context.Context, npmClients []npm.InstanceClient, instances 
 				)
 				emit(Progress{RunID: id, Source: "npm", Total: totalWork, Current: current,
 					Status: "error", Message: fmt.Sprintf("Failed: %s on instance %d - %v", cname, st.ID, aerr),
-					Added: added, Skipped: skipped, Failed: failed})
+					Added: added, Updated: updated, Skipped: skipped, Failed: failed})
 				continue
 			}
 
 			added++
-			st.idx.Add(kuma.KumaMonitor{ID: kumaID, Name: cname, Type: "http", URL: fmt.Sprintf("http://%s", cname)})
+			st.idx.Add(kuma.KumaMonitor{ID: kumaID, Name: cname, Type: "http", URL: desiredURL})
+			applyDefaultKumaTags(database, st.ID, kumaID)
 			logging.LogInfo("sync", "Added monitor for NPM entry",
 				slog.String("cname", cname),
 				slog.Int("instance_id", st.ID),
 				slog.Int("added", added),
+				slog.Int("updated", updated),
 				slog.Int("skipped", skipped),
 				slog.Int("failed", failed),
 			)
@@ -1040,7 +1172,7 @@ func RunNPMSync(ctx context.Context, npmClients []npm.InstanceClient, instances 
 				Name:           cname,
 				ServiceName:    serviceName,
 				MonitorType:    "http",
-				URL:            fmt.Sprintf("http://%s", cname),
+				URL:            desiredURL,
 				KumaID:         kumaID,
 				KumaInstanceID: st.ID,
 				CreatedAt:      time.Now(),
@@ -1054,7 +1186,7 @@ func RunNPMSync(ctx context.Context, npmClients []npm.InstanceClient, instances 
 			}
 			emit(Progress{RunID: id, Source: "npm", Total: totalWork, Current: current,
 				Status: "added", Message: fmt.Sprintf("Added %s to instance %d", cname, st.ID),
-				Added: added, Skipped: skipped, Failed: failed})
+				Added: added, Updated: updated, Skipped: skipped, Failed: failed})
 		}
 	}
 
@@ -1073,13 +1205,14 @@ func RunNPMSync(ctx context.Context, npmClients []npm.InstanceClient, instances 
 		}
 	}
 
-	if ferr := database.FinishSyncRunWithErrors(id, status, added, skipped, failed, errMsg, instanceErrors); ferr != nil {
+	if ferr := database.FinishSyncRunWithUpdatedErrors(id, status, added, updated, skipped, failed, errMsg, instanceErrors); ferr != nil {
 		logging.LogWarn("sync", "Failed to finish NPM sync run", slog.String("error", ferr.Error()))
 	}
 
 	run.Status = status
 	run.FinishedAt = new(time.Now())
 	run.Added = added
+	run.Updated = updated
 	run.Skipped = skipped
 	run.Failed = failed
 	run.ErrorMessage = errMsg
@@ -1088,6 +1221,7 @@ func RunNPMSync(ctx context.Context, npmClients []npm.InstanceClient, instances 
 	logging.LogInfo("sync", "NPM sync complete",
 		slog.String("status", status),
 		slog.Int("added", added),
+		slog.Int("updated", updated),
 		slog.Int("skipped", skipped),
 		slog.Int("failed", failed),
 		slog.Int("instance_errors", len(instanceErrors)),
@@ -1096,7 +1230,7 @@ func RunNPMSync(ctx context.Context, npmClients []npm.InstanceClient, instances 
 
 	emit(Progress{RunID: id, Source: "npm", Total: totalWork, Current: totalWork,
 		Status: status, Message: "NPM sync complete",
-		Added: added, Skipped: skipped, Failed: failed})
+		Added: added, Updated: updated, Skipped: skipped, Failed: failed})
 
 	return run
 }

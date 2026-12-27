@@ -1043,10 +1043,18 @@ func (db *DB) FinishSyncRun(id int64, status string, added, skipped, failed int,
 // FinishSyncRunWithErrors completes a sync run and records the per-instance
 // failures that the counters alone cannot express.
 func (db *DB) FinishSyncRunWithErrors(id int64, status string, added, skipped, failed int, errMsg string, instanceErrors []schema.SyncInstanceError) error {
+	return db.FinishSyncRunWithUpdatedErrors(id, status, added, 0, skipped, failed, errMsg, instanceErrors)
+}
+
+// FinishSyncRunWithUpdatedErrors completes a sync run, including the updated
+// counter for reconciliation edits, and records the per-instance failures that
+// the counters alone cannot express.
+func (db *DB) FinishSyncRunWithUpdatedErrors(id int64, status string, added, updated, skipped, failed int, errMsg string, instanceErrors []schema.SyncInstanceError) error {
 	q := db.client.SyncRun.UpdateOneID(int(id)).
 		SetStatus(status).
 		SetFinishedAt(time.Now()).
 		SetAdded(added).
+		SetUpdated(updated).
 		SetSkipped(skipped).
 		SetFailed(failed).
 		SetErrorMessage(errMsg)
