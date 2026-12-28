@@ -361,6 +361,22 @@ func (app *App) CreateAdminUser(c *gin.Context) {
 	}
 
 	u, _ := app.database.GetAdminUserByID(userID)
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "user.create",
+		EntityType: "user",
+		EntityID:   auditEntityID(userID),
+		Summary:    fmt.Sprintf("%s created user %q (admin=%t)", auditActorLabel(actor), username, input.IsAdmin),
+		Metadata: map[string]any{
+			"username":             username,
+			"email":                strings.TrimSpace(input.Email),
+			"is_admin":             input.IsAdmin,
+			"authelia_instance_id": targetInstanceID,
+			"authelia_provisioned": input.AutheliaInstanceID > 0,
+		},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"user":                 u,
 		"authelia_provisioned": input.AutheliaInstanceID > 0,
@@ -411,6 +427,16 @@ func (app *App) DeleteAdminUser(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "user.delete",
+		EntityType: "user",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s deleted user %q (#%d)", auditActorLabel(actor), target.Username, id),
+		Metadata:   map[string]any{"username": target.Username, "email": target.Email, "is_admin": target.IsAdmin},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "deleted"})
 }
 
@@ -492,6 +518,25 @@ func (app *App) CreateInvite(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "invite created but could not be loaded"})
 		return
 	}
+	expiresLabel := ""
+	if stored.ExpiresAt != nil {
+		expiresLabel = stored.ExpiresAt.UTC().Format(time.RFC3339)
+	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "invite.create",
+		EntityType: "invite",
+		EntityID:   auditEntityID(stored.ID),
+		Summary:    fmt.Sprintf("%s created invite code #%d", auditActorLabel(actor), stored.ID),
+		Metadata: map[string]any{
+			"note":                 stored.Note,
+			"expires_at":           expiresLabel,
+			"authelia_instance_id": stored.AutheliaInstanceID,
+			"authelia_groups":      stored.AutheliaGroups,
+		},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, toInviteResponse(*stored, time.Now()))
 }
 
@@ -534,6 +579,16 @@ func (app *App) RevokeInvite(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "invite.revoke",
+		EntityType: "invite",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s revoked invite code #%d", auditActorLabel(actor), id),
+		Metadata:   map[string]any{"note": inv.Note},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "revoked"})
 }
 
@@ -614,10 +669,28 @@ func (app *App) RegisterWithInvite(c *gin.Context) {
 		if inv == nil {
 			status = http.StatusNotFound
 		}
+		app.recordAudit(c, auditParams{
+			Action:     "auth.register.failure",
+			EntityType: "user",
+			Summary:    fmt.Sprintf("registration for %q rejected: %s", username, err.Error()),
+			Metadata:   map[string]any{"reason": err.Error(), "username": username},
+			Outcome:    "failure",
+			HTTPStatus: status,
+			Actor:      &auditActor{ActorType: "anonymous", ActorUsername: username, AuthMethod: "password"},
+		})
 		c.JSON(status, gin.H{"error": err.Error()})
 		return
 	}
 	if existing, err := app.database.GetAdminUser(username); err == nil && existing != nil {
+		app.recordAudit(c, auditParams{
+			Action:     "auth.register.failure",
+			EntityType: "user",
+			Summary:    fmt.Sprintf("registration for %q rejected: username already exists", username),
+			Metadata:   map[string]any{"reason": "username_exists", "username": username},
+			Outcome:    "failure",
+			HTTPStatus: http.StatusConflict,
+			Actor:      &auditActor{ActorType: "anonymous", ActorUsername: username, AuthMethod: "password"},
+		})
 		c.JSON(http.StatusConflict, gin.H{"error": "username already exists"})
 		return
 	}
@@ -684,8 +757,28 @@ func (app *App) RegisterWithInvite(c *gin.Context) {
 	_ = app.database.SetInviteCodeUsedBy(inv.ID, userID)
 
 	if !app.createSession(c, userID, false, "", nil) {
+		app.recordAudit(c, auditParams{
+			Action:     "auth.register.failure",
+			EntityType: "user",
+			EntityID:   auditEntityID(userID),
+			Summary:    fmt.Sprintf("account %q was created but session creation failed", username),
+			Metadata:   map[string]any{"reason": "session_failed", "username": username, "invite_id": inv.ID},
+			Outcome:    "failure",
+			HTTPStatus: http.StatusInternalServerError,
+			Actor:      &auditActor{ActorType: "user", ActorID: auditEntityID(userID), ActorUsername: username, ActorRole: "user", AuthMethod: "password"},
+		})
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "account created but failed to create session"})
 		return
 	}
+	app.recordAudit(c, auditParams{
+		Action:     "auth.register.success",
+		EntityType: "user",
+		EntityID:   auditEntityID(userID),
+		Summary:    fmt.Sprintf("%s registered an account via invite", username),
+		Metadata:   map[string]any{"username": username, "email": email, "invite_id": inv.ID, "is_admin": false},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+		Actor:      &auditActor{ActorType: "user", ActorID: auditEntityID(userID), ActorUsername: username, ActorRole: "user", AuthMethod: "password"},
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "ok", "user_id": userID})
 }

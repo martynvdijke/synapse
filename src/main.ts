@@ -17,6 +17,7 @@ import { loadAutheliaInstanceSelector, loadAutheliaDashboard, loadAutheliaStatus
 import { initAdminSettings, loadAdminSettings } from './admin';
 import { loadAlertRules, loadIncidents, saveAlertRule, resetAlertRuleForm } from './alerts';
 import { setupLogFilters, loadLogs, connectLogSSE, toggleLogMeta, isLogsLoaded } from './logs';
+import { initAuditTab, loadAudit } from './audit';
 import { getVisibleTabButtons } from './tabVisibility';
 import './tabVisibility';
 import { initNotifications } from './notifications';
@@ -26,6 +27,7 @@ import { initTableFilters } from './tableFilter';
 setRefreshAll(refreshAll);
 installActions();
 initAdminSettings();
+initAuditTab();
 setupLinkEditorListeners();
 setupMonitorEditListeners();
 initEink();
@@ -180,6 +182,7 @@ function reloadActiveTabData(): void {
         case '#tab-authelia': loadAutheliaInstanceSelector(); break;
         case '#tab-alerts': loadAlertRules(); loadIncidents(); break;
         case '#tab-logs': loadLogs(false); break;
+        case '#tab-audit': loadAudit(true); break;
         case '#tab-settings': loadSettings(); loadKumaInstances(); loadNPMInstances(); loadAutheliaInstances(); loadAdminSettings(); break;
         default: break;
     }
@@ -282,6 +285,7 @@ document.querySelectorAll('[data-bs-toggle="tab"]').forEach(function(tab) {
             setupLogFilters();
             if (!isLogsLoaded()) { loadLogs(false); connectLogSSE(); }
         }
+        else if (target === '#tab-audit') loadAudit(true);
     });
 });
 

@@ -1002,6 +1002,7 @@ func TestSaveSettingsDoesNotOverwriteUnsentOtelFields(t *testing.T) {
 func setupRouter(app *App) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
+	r.Use(app.auditMiddleware())
 
 	absPath, _ := filepath.Abs("static/*.html")
 	if _, err := os.Stat("static/index.html"); os.IsNotExist(err) {
@@ -1066,6 +1067,7 @@ func setupRouter(app *App) *gin.Engine {
 		api.GET("/notifications/stream", app.NotificationsStream)
 		api.GET("/users", app.requireAdmin, app.ListAdminUsers)
 		api.GET("/invites", app.requireAdmin, app.ListInvites)
+		api.GET("/audit", app.requireAdmin, app.AuditLogList)
 
 		// Token lifecycle (session-only, owner-scoped)
 		api.POST("/tokens", app.CreateToken)

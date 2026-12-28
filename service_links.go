@@ -390,6 +390,22 @@ func (app *App) CreateServiceLink(c *gin.Context) {
 		return
 	}
 	app.pushNotifier().NotifyNewItemAsync(c.Request.Context(), app.actorName(c), "service link", created.ServiceName)
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "service_link.create",
+		EntityType: "service_link",
+		EntityID:   auditEntityID(created.ID),
+		Summary:    fmt.Sprintf("%s created service link #%d for %q", auditActorLabel(actor), created.ID, created.ServiceName),
+		Metadata: map[string]any{
+			"service_name":     created.ServiceName,
+			"npm_instance_id":  created.NPMInstanceID,
+			"npm_host_name":    created.NPMHostName,
+			"kuma_instance_id": created.KumaInstanceID,
+			"kuma_monitor_id":  created.KumaMonitorID,
+		},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	npmNames, kumaNames := app.instanceNameMaps()
 	c.JSON(http.StatusOK, gin.H{
 		"link":             toServiceLinkView(*created, npmNames, kumaNames),
@@ -457,6 +473,22 @@ func (app *App) UpdateServiceLink(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "service_link.update",
+		EntityType: "service_link",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s updated service link #%d for %q", auditActorLabel(actor), id, updated.ServiceName),
+		Metadata: map[string]any{
+			"service_name":     updated.ServiceName,
+			"npm_instance_id":  updated.NPMInstanceID,
+			"npm_host_name":    updated.NPMHostName,
+			"kuma_instance_id": updated.KumaInstanceID,
+			"kuma_monitor_id":  updated.KumaMonitorID,
+		},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	npmNames, kumaNames := app.instanceNameMaps()
 	c.JSON(http.StatusOK, gin.H{
 		"link":             toServiceLinkView(*updated, npmNames, kumaNames),
@@ -475,6 +507,16 @@ func (app *App) DeleteServiceLink(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "service_link.delete",
+		EntityType: "service_link",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s deleted service link #%d", auditActorLabel(actor), id),
+		Metadata:   map[string]any{"id": id},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"deleted": true})
 }
 
@@ -512,6 +554,16 @@ func (app *App) RefreshServiceLink(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "service_link.refresh",
+		EntityType: "service_link",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s refreshed service link #%d for %q", auditActorLabel(actor), id, updated.ServiceName),
+		Metadata:   map[string]any{"service_name": updated.ServiceName},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	npmNames, kumaNames := app.instanceNameMaps()
 	c.JSON(http.StatusOK, toServiceLinkView(*updated, npmNames, kumaNames))
 }
@@ -703,6 +755,23 @@ func (app *App) CreateNPMProxyHost(c *gin.Context) {
 	for _, inst := range instances {
 		nameMap[int(inst.ID)] = inst.Name
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "npm_proxy_host.create",
+		EntityType: "npm_proxy_host",
+		EntityID:   auditEntityID(host.ID),
+		Summary:    fmt.Sprintf("%s created NPM proxy host #%d (%s) on instance #%d", auditActorLabel(actor), host.ID, strings.Join(cfg.DomainNames, ", "), input.InstanceID),
+		Metadata: map[string]any{
+			"instance_id":    input.InstanceID,
+			"domain_names":   cfg.DomainNames,
+			"forward_host":   cfg.ForwardHost,
+			"forward_port":   cfg.ForwardPort,
+			"forward_scheme": cfg.ForwardScheme,
+			"enabled":        cfg.Enabled,
+		},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, NPMProxyHostView{InstanceID: input.InstanceID, InstanceName: nameMap[input.InstanceID], ProxyHost: host})
 }
 
@@ -741,6 +810,22 @@ func (app *App) UpdateNPMProxyHost(c *gin.Context) {
 	for _, inst := range instances {
 		nameMap[int(inst.ID)] = inst.Name
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "npm_proxy_host.update",
+		EntityType: "npm_proxy_host",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s updated NPM proxy host #%d on instance #%d", auditActorLabel(actor), id, input.InstanceID),
+		Metadata: map[string]any{
+			"instance_id":    input.InstanceID,
+			"domain_names":   input.DomainNames,
+			"forward_host":   input.ForwardHost,
+			"forward_port":   input.ForwardPort,
+			"forward_scheme": input.ForwardScheme,
+		},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, NPMProxyHostView{InstanceID: input.InstanceID, InstanceName: nameMap[input.InstanceID], ProxyHost: host})
 }
 
@@ -906,6 +991,23 @@ func (app *App) CreateKumaMonitor(c *gin.Context) {
 	// for the next periodic rebuild.
 	app.requestSnapshotRefresh()
 
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "monitor.create",
+		EntityType: "monitor",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s created %s monitor %q (#%d) on Kuma instance %q", auditActorLabel(actor), monitorType, input.Name, id, instName),
+		Metadata: map[string]any{
+			"instance_id":      input.InstanceID,
+			"instance_name":    instName,
+			"name":             input.Name,
+			"type":             monitorType,
+			"url":              url,
+			"docker_container": container,
+		},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, KumaMonitorSummary{
 		ID:              id,
 		Name:            input.Name,
@@ -1076,6 +1178,23 @@ func (app *App) UpdateKumaMonitor(c *gin.Context) {
 		}
 	}
 	app.requestSnapshotRefresh()
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "monitor.update",
+		EntityType: "monitor",
+		EntityID:   auditEntityID(kumaID),
+		Summary:    fmt.Sprintf("%s updated monitor %q (#%d) on Kuma instance %q", auditActorLabel(actor), updated.Name, kumaID, instName),
+		Metadata: map[string]any{
+			"instance_id":      instanceID,
+			"instance_name":    instName,
+			"name":             updated.Name,
+			"type":             updated.Type,
+			"url":              updated.URL,
+			"docker_container": updated.DockerContainer,
+		},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, updated)
 }
 
@@ -1126,6 +1245,16 @@ func (app *App) DeleteKumaMonitor(c *gin.Context) {
 		}
 	}
 	app.requestSnapshotRefresh()
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "monitor.delete",
+		EntityType: "monitor",
+		EntityID:   auditEntityID(kumaID),
+		Summary:    fmt.Sprintf("%s deleted monitor #%d from Kuma instance #%d", auditActorLabel(actor), kumaID, instanceID),
+		Metadata:   map[string]any{"instance_id": instanceID, "monitor_id": kumaID},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"deleted": true})
 }
 

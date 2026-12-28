@@ -354,6 +354,9 @@ func OpenWithCipher(path string, cipher *secrets.Cipher) (*DB, error) {
 	if err := db.createPushTables(); err != nil {
 		return nil, err
 	}
+	if err := db.createAuditTable(); err != nil {
+		return nil, err
+	}
 	if err := db.EncryptLegacySecrets(); err != nil {
 		return nil, err
 	}
