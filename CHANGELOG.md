@@ -1,3 +1,10 @@
+# [1.41.0](https://github.com/martynvdijke/synapse/compare/v1.40.1...v1.41.0) (2026-12-28)
+
+
+### Features
+
+* add account and operation audit logging ([#124](https://github.com/martynvdijke/synapse/issues/124)) ([be631ae](https://github.com/martynvdijke/synapse/commit/be631aef8e744a2b4ca1165c894c8643672d552b))
+
 ## [1.40.1](https://github.com/martynvdijke/synapse/compare/v1.40.0...v1.40.1) (2026-12-27)
 
 
