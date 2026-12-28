@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -93,6 +94,17 @@ func (app *App) authMiddleware() gin.HandlerFunc {
 			s, err := app.database.GetSession(sessionID)
 			if err == nil && s != nil {
 				c.Set("user_id", s.UserID)
+				if s.OIDC {
+					c.Set("auth_method", "oidc")
+					c.Set("audit_username", s.Email)
+					role := "user"
+					if auth.IsAdminGroup(s.Groups) {
+						role = "admin"
+					}
+					c.Set("audit_role", role)
+				} else {
+					c.Set("auth_method", "session")
+				}
 				c.Next()
 				return
 			}
@@ -111,6 +123,7 @@ func (app *App) authMiddleware() gin.HandlerFunc {
 						c.Set("api_token_id", token.ID)
 						c.Set("api_token_owner_id", token.OwnerID)
 						c.Set("user_id", token.OwnerID)
+						c.Set("auth_method", "api_token")
 						_ = app.database.TouchAPIToken(token.ID)
 						c.Next()
 						return
@@ -224,6 +237,9 @@ func (app *App) mutationAuthMiddleware() gin.HandlerFunc {
 		// Outer authMiddleware already validated a bearer (set when OIDC is
 		// on and the request carried a valid token without a session).
 		if _, ok := c.Get("api_token_id"); ok {
+			if _, set := c.Get("auth_method"); !set {
+				c.Set("auth_method", "api_token")
+			}
 			c.Next()
 			return
 		}
@@ -234,8 +250,18 @@ func (app *App) mutationAuthMiddleware() gin.HandlerFunc {
 				sessionUser = s.UserID
 				c.Set("user_id", s.UserID)
 				if s.OIDC {
+					c.Set("auth_method", "oidc")
+					c.Set("audit_username", s.Email)
+					role := "user"
+					if auth.IsAdminGroup(s.Groups) {
+						role = "admin"
+					}
+					c.Set("audit_role", role)
 					c.Next()
 					return
+				}
+				if _, set := c.Get("auth_method"); !set {
+					c.Set("auth_method", "session")
 				}
 			}
 		}
@@ -248,6 +274,7 @@ func (app *App) mutationAuthMiddleware() gin.HandlerFunc {
 					c.Set("api_token_owner_id", token.OwnerID)
 					if sessionUser == 0 {
 						c.Set("user_id", token.OwnerID)
+						c.Set("auth_method", "api_token")
 					}
 					_ = app.database.TouchAPIToken(token.ID)
 					c.Next()
@@ -313,6 +340,9 @@ func (app *App) bearerTokenMiddleware() gin.HandlerFunc {
 		}
 		c.Set("api_token_id", token.ID)
 		c.Set("api_token_owner_id", token.OwnerID)
+		if _, set := c.Get("auth_method"); !set {
+			c.Set("auth_method", "api_token")
+		}
 		// Best-effort last-used tracking; never fail the request on a write error.
 		_ = app.database.TouchAPIToken(token.ID)
 		c.Next()
@@ -574,6 +604,9 @@ func main() {
 	// Compress responses (HTML, JS, CSS, JSON) on the fly. The SSE progress
 	// stream is excluded — compressing it breaks streaming proxies.
 	r.Use(gzip.Gzip(gzip.DefaultCompression, gzip.WithExcludedPaths([]string{"/api/sync/progress"})))
+	// Audit fallback: written after any non-GET request without an explicit
+	// handler audit record (must wrap the auth middleware chain).
+	r.Use(app.auditMiddleware())
 
 	// Allow the browser to cache built assets (static/dist) for an hour;
 	// index.html is revalidated via no-cache in the Dashboard handler.
@@ -685,6 +718,7 @@ func main() {
 		// Admin-only user/invite reads.
 		api.GET("/users", app.requireAdmin, app.ListAdminUsers)
 		api.GET("/invites", app.requireAdmin, app.ListInvites)
+		api.GET("/audit", app.requireAdmin, app.AuditLogList)
 
 		// Token lifecycle (session-only, owner-scoped)
 		api.POST("/tokens", app.CreateToken)
@@ -841,51 +875,153 @@ func (app *App) HandleLogin(c *gin.Context) {
 	count, _ := app.database.CountAdminUsersCtx(c.Request.Context())
 
 	if input.Setup && count > 0 {
+		app.recordAudit(c, auditParams{
+			Action:     "auth.setup.denied",
+			EntityType: "user",
+			Summary:    fmt.Sprintf("rejected setup attempt after initial administrator already exists (%q)", input.Username),
+			Metadata:   map[string]any{"reason": "setup_already_completed"},
+			Outcome:    "denied",
+			HTTPStatus: http.StatusForbidden,
+			Actor:      &auditActor{ActorType: "anonymous", ActorUsername: strings.TrimSpace(input.Username), AuthMethod: "password"},
+		})
 		c.JSON(http.StatusForbidden, gin.H{"error": "Setup already completed"})
 		return
 	}
 
 	if count == 0 {
 		if len(input.Password) < 8 {
+			app.recordAudit(c, auditParams{
+				Action:     "auth.setup.failure",
+				EntityType: "user",
+				Summary:    fmt.Sprintf("failed initial administrator setup for %q: password too short", strings.TrimSpace(input.Username)),
+				Metadata:   map[string]any{"reason": "password_too_short"},
+				Outcome:    "failure",
+				HTTPStatus: http.StatusBadRequest,
+				Actor:      &auditActor{ActorType: "anonymous", ActorUsername: strings.TrimSpace(input.Username), AuthMethod: "password"},
+			})
 			c.JSON(http.StatusBadRequest, gin.H{"error": "Password must be at least 8 characters"})
 			return
 		}
 		hash, err := bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)
 		if err != nil {
+			app.recordAudit(c, auditParams{
+				Action:     "auth.setup.failure",
+				EntityType: "user",
+				Summary:    "initial administrator setup failed while hashing password",
+				Metadata:   map[string]any{"reason": "hash_failed"},
+				Outcome:    "failure",
+				HTTPStatus: http.StatusInternalServerError,
+				Actor:      &auditActor{ActorType: "anonymous", ActorUsername: strings.TrimSpace(input.Username), AuthMethod: "password"},
+			})
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to hash password"})
 			return
 		}
 		userID, err := app.database.CreateAdminUser(input.Username, string(hash))
 		if err != nil {
+			app.recordAudit(c, auditParams{
+				Action:     "auth.setup.failure",
+				EntityType: "user",
+				Summary:    fmt.Sprintf("initial administrator setup failed for %q: username unavailable", strings.TrimSpace(input.Username)),
+				Metadata:   map[string]any{"reason": "username_exists"},
+				Outcome:    "failure",
+				HTTPStatus: http.StatusConflict,
+				Actor:      &auditActor{ActorType: "anonymous", ActorUsername: strings.TrimSpace(input.Username), AuthMethod: "password"},
+			})
 			c.JSON(http.StatusConflict, gin.H{"error": "username already exists"})
 			return
 		}
 		if !app.createSession(c, userID, false, "", nil) {
+			app.recordAudit(c, auditParams{
+				Action:     "auth.setup.failure",
+				EntityType: "user",
+				EntityID:   auditEntityID(userID),
+				Summary:    fmt.Sprintf("initial administrator %q created but session creation failed", input.Username),
+				Metadata:   map[string]any{"reason": "session_failed"},
+				Outcome:    "failure",
+				HTTPStatus: http.StatusInternalServerError,
+				Actor:      &auditActor{ActorType: "admin", ActorID: auditEntityID(userID), ActorUsername: input.Username, ActorRole: "admin", AuthMethod: "password"},
+			})
 			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create session"})
 			return
 		}
+		app.recordAudit(c, auditParams{
+			Action:     "auth.setup.success",
+			EntityType: "user",
+			EntityID:   auditEntityID(userID),
+			Summary:    fmt.Sprintf("%s created the initial administrator account", input.Username),
+			Metadata:   map[string]any{"username": input.Username, "is_admin": true},
+			Outcome:    "success",
+			HTTPStatus: http.StatusOK,
+			Actor:      &auditActor{ActorType: "admin", ActorID: auditEntityID(userID), ActorUsername: input.Username, ActorRole: "admin", AuthMethod: "password"},
+		})
 		c.JSON(http.StatusOK, gin.H{"status": "ok"})
 		return
 	}
 
 	user, err := app.database.GetAdminUserCtx(c.Request.Context(), input.Username)
 	if err != nil {
+		app.recordAudit(c, auditParams{
+			Action:     "auth.login.failure",
+			EntityType: "user",
+			Summary:    fmt.Sprintf("failed sign-in for %q: invalid credentials", strings.TrimSpace(input.Username)),
+			Metadata:   map[string]any{"reason": "invalid_credentials"},
+			Outcome:    "failure",
+			HTTPStatus: http.StatusUnauthorized,
+			Actor:      &auditActor{ActorType: "anonymous", ActorUsername: strings.TrimSpace(input.Username), AuthMethod: "password"},
+		})
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
 		return
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(input.Password)); err != nil {
+		app.recordAudit(c, auditParams{
+			Action:     "auth.login.failure",
+			EntityType: "user",
+			EntityID:   auditEntityID(user.ID),
+			Summary:    fmt.Sprintf("failed sign-in for %q: invalid credentials", user.Username),
+			Metadata:   map[string]any{"reason": "invalid_credentials"},
+			Outcome:    "failure",
+			HTTPStatus: http.StatusUnauthorized,
+			Actor:      &auditActor{ActorType: "anonymous", ActorUsername: user.Username, ActorID: auditEntityID(user.ID), AuthMethod: "password"},
+		})
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid credentials"})
 		return
 	}
 
 	if !app.createSession(c, user.ID, false, "", nil) {
+		app.recordAudit(c, auditParams{
+			Action:     "auth.login.failure",
+			EntityType: "user",
+			EntityID:   auditEntityID(user.ID),
+			Summary:    fmt.Sprintf("sign-in for %q failed: could not create session", user.Username),
+			Metadata:   map[string]any{"reason": "session_failed"},
+			Outcome:    "failure",
+			HTTPStatus: http.StatusInternalServerError,
+			Actor:      &auditActor{ActorType: "anonymous", ActorUsername: user.Username, ActorID: auditEntityID(user.ID), AuthMethod: "password"},
+		})
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create session"})
 		return
 	}
+	role := "user"
+	actorType := "user"
+	if user.IsAdmin {
+		role = "admin"
+		actorType = "admin"
+	}
+	app.recordAudit(c, auditParams{
+		Action:     "auth.login.success",
+		EntityType: "user",
+		EntityID:   auditEntityID(user.ID),
+		Summary:    fmt.Sprintf("%s signed in", user.Username),
+		Metadata:   map[string]any{"is_admin": user.IsAdmin, "auth_method": "password"},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+		Actor:      &auditActor{ActorType: actorType, ActorID: auditEntityID(user.ID), ActorUsername: user.Username, ActorRole: role, AuthMethod: "password"},
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
 func (app *App) HandleLogout(c *gin.Context) {
+	actor := app.resolveAuditActor(c)
 	sessionID, err := c.Cookie("session")
 	if err == nil && sessionID != "" {
 		_ = app.database.DeleteSession(sessionID)
@@ -895,6 +1031,14 @@ func (app *App) HandleLogout(c *gin.Context) {
 	for _, n := range []string{"oidc_state", "oidc_nonce", "oidc_verifier"} {
 		c.SetCookie(n, "", -1, "/", "", false, true)
 	}
+	app.recordAudit(c, auditParams{
+		Action:     "auth.logout",
+		EntityType: "user",
+		EntityID:   actor.ActorID,
+		Summary:    fmt.Sprintf("%s signed out", auditActorLabel(actor)),
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "ok"})
 }
 
@@ -939,79 +1083,110 @@ func (app *App) HandleOIDCLogin(c *gin.Context) {
 // ID token, enforces email_verified, links/provisions the user by email, and
 // creates an OIDC session.
 func (app *App) HandleOIDCCallback(c *gin.Context) {
+	// fail records the OIDC failure (never state/nonce/code/tokens) and writes
+	// the same error response the handler returned before audit logging.
+	fail := func(status int, message, reason string) {
+		app.recordAudit(c, auditParams{
+			Action:     "auth.oidc.failure",
+			EntityType: "user",
+			Summary:    "OIDC sign-in failed: " + reason,
+			Metadata:   map[string]any{"reason": reason},
+			Outcome:    "failure",
+			HTTPStatus: status,
+			Actor:      &auditActor{ActorType: "anonymous", AuthMethod: "oidc"},
+		})
+		c.JSON(status, gin.H{"error": message})
+	}
+
 	oauthCfg, oidcVerifier := app.oidcRuntime()
 	if !app.oidcEnabled() || oauthCfg == nil || oidcVerifier == nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "oidc not configured"})
+		fail(http.StatusNotFound, "oidc not configured", "not_configured")
 		return
 	}
 	state, err := c.Cookie("oidc_state")
 	if err != nil || state == "" || c.Query("state") != state {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid state"})
+		fail(http.StatusUnauthorized, "invalid state", "invalid_state")
 		return
 	}
 	nonce, err := c.Cookie("oidc_nonce")
 	if err != nil || nonce == "" {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid nonce"})
+		fail(http.StatusUnauthorized, "invalid nonce", "missing_nonce")
 		return
 	}
 	verifier, err := c.Cookie("oidc_verifier")
 	if err != nil || verifier == "" {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid verifier"})
+		fail(http.StatusUnauthorized, "invalid verifier", "missing_verifier")
 		return
 	}
 	if ec := c.Query("error"); ec != "" {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "oidc: " + ec})
+		fail(http.StatusUnauthorized, "oidc: "+ec, "provider_error")
 		return
 	}
 	code := c.Query("code")
 	if code == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "missing code"})
+		fail(http.StatusBadRequest, "missing code", "missing_code")
 		return
 	}
 	ctx := c.Request.Context()
 	token, err := oauthCfg.Exchange(ctx, code, oauth2.SetAuthURLParam("code_verifier", verifier))
 	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "code exchange failed"})
+		fail(http.StatusUnauthorized, "code exchange failed", "code_exchange_failed")
 		return
 	}
 	rawID, ok := token.Extra("id_token").(string)
 	if !ok || rawID == "" {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "missing id_token"})
+		fail(http.StatusUnauthorized, "missing id_token", "missing_id_token")
 		return
 	}
 	idToken, err := oidcVerifier.Verify(ctx, rawID)
 	if err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid id_token"})
+		fail(http.StatusUnauthorized, "invalid id_token", "invalid_id_token")
 		return
 	}
 	var nonceClaims struct {
 		Nonce string `json:"nonce"`
 	}
 	if err := idToken.Claims(&nonceClaims); err != nil || nonceClaims.Nonce != nonce {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid nonce"})
+		fail(http.StatusUnauthorized, "invalid nonce", "nonce_mismatch")
 		return
 	}
 	var claims auth.Claims
 	if err := idToken.Claims(&claims); err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "invalid claims"})
+		fail(http.StatusUnauthorized, "invalid claims", "invalid_claims")
 		return
 	}
 	if err := claims.Validate(); err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
+		fail(http.StatusUnauthorized, err.Error(), "claims_rejected")
 		return
 	}
 	userID, err := auth.LinkOrProvisionWithGroups(app.database, claims.Email, claims.Sub, claims.Groups)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to provision user"})
+		fail(http.StatusInternalServerError, "failed to provision user", "provision_failed")
 		return
 	}
 	if !app.createSession(c, userID, true, claims.Email, claims.Groups) {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create session"})
+		fail(http.StatusInternalServerError, "failed to create session", "session_failed")
 		return
 	}
 	for _, n := range []string{"oidc_state", "oidc_nonce", "oidc_verifier"} {
 		c.SetCookie(n, "", -1, "/", "", false, true)
 	}
+	role := "user"
+	actorType := "user"
+	if auth.IsAdminGroup(claims.Groups) {
+		role = "admin"
+		actorType = "admin"
+	}
+	app.recordAudit(c, auditParams{
+		Action:     "auth.oidc.login.success",
+		EntityType: "user",
+		EntityID:   auditEntityID(userID),
+		Summary:    fmt.Sprintf("%s signed in via OIDC", claims.Email),
+		Metadata:   map[string]any{"email": claims.Email, "groups": claims.Groups, "is_admin": role == "admin"},
+		Outcome:    "success",
+		HTTPStatus: http.StatusFound,
+		Actor:      &auditActor{ActorType: actorType, ActorID: auditEntityID(userID), ActorUsername: claims.Email, ActorRole: role, AuthMethod: "oidc"},
+	})
 	c.Redirect(http.StatusFound, "/")
 }
 
@@ -1060,6 +1235,20 @@ func (app *App) CreateToken(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create token"})
 		return
 	}
+	expiresLabel := ""
+	if expiresAt != nil {
+		expiresLabel = expiresAt.UTC().Format(time.RFC3339)
+	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "auth.token.create",
+		EntityType: "token",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s created API token %q (#%d)", auditActorLabel(actor), input.Name, id),
+		Metadata:   map[string]any{"name": input.Name, "expires_at": expiresLabel, "owner_id": userID},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"id":         id,
 		"name":       input.Name,
@@ -1121,6 +1310,16 @@ func (app *App) RevokeToken(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to revoke token"})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "auth.token.revoke",
+		EntityType: "token",
+		EntityID:   auditEntityID(token.ID),
+		Summary:    fmt.Sprintf("%s revoked API token %q (#%d)", auditActorLabel(actor), token.Name, token.ID),
+		Metadata:   map[string]any{"name": token.Name, "owner_id": token.OwnerID},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "revoked", "id": token.ID})
 }
 
@@ -1140,6 +1339,16 @@ func (app *App) RotateToken(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to rotate token"})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "auth.token.rotate",
+		EntityType: "token",
+		EntityID:   auditEntityID(token.ID),
+		Summary:    fmt.Sprintf("%s rotated API token %q (#%d)", auditActorLabel(actor), token.Name, token.ID),
+		Metadata:   map[string]any{"name": token.Name, "owner_id": token.OwnerID},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"id":    token.ID,
 		"token": secret, // one-time display
@@ -1535,6 +1744,21 @@ func (app *App) SaveSettings(c *gin.Context) {
 		return
 	}
 
+	changed := make([]string, 0, len(pairs))
+	for k := range pairs {
+		changed = append(changed, k)
+	}
+	sort.Strings(changed)
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "settings.update",
+		EntityType: "settings",
+		EntityID:   "global",
+		Summary:    fmt.Sprintf("%s updated %d setting(s)", auditActorLabel(actor), len(changed)),
+		Metadata:   map[string]any{"changed_fields": changed},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "saved"})
 }
 
@@ -1672,6 +1896,16 @@ func (app *App) CreateKumaInstance(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "kuma_instance.create",
+		EntityType: "kuma_instance",
+		EntityID:   auditEntityID(created.ID),
+		Summary:    fmt.Sprintf("%s created Kuma instance %q (#%d)", auditActorLabel(actor), created.Name, created.ID),
+		Metadata:   map[string]any{"name": created.Name, "url": created.URL, "username": created.Username, "enabled": created.Enabled},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, toKumaInstanceJSON(created))
 }
 
@@ -1713,6 +1947,20 @@ func (app *App) UpdateKumaInstance(c *gin.Context) {
 	}
 	app.kumaRegistry.Invalidate(int(id))
 	updated, _ := app.database.GetKumaInstance(id)
+	actor := app.resolveAuditActor(c)
+	name := input.Name
+	if updated != nil && updated.Name != "" {
+		name = updated.Name
+	}
+	app.recordAudit(c, auditParams{
+		Action:     "kuma_instance.update",
+		EntityType: "kuma_instance",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s updated Kuma instance %q (#%d)", auditActorLabel(actor), name, id),
+		Metadata:   map[string]any{"name": name, "url": input.URL, "username": input.Username, "enabled": enabled},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, toKumaInstanceJSON(updated))
 }
 
@@ -1727,6 +1975,16 @@ func (app *App) DeleteKumaInstance(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "kuma_instance.delete",
+		EntityType: "kuma_instance",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s deleted Kuma instance #%d", auditActorLabel(actor), id),
+		Metadata:   map[string]any{"id": id},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "deleted"})
 }
 
@@ -1824,6 +2082,16 @@ func (app *App) CreateNPMInstance(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "npm_instance.create",
+		EntityType: "npm_instance",
+		EntityID:   auditEntityID(created.ID),
+		Summary:    fmt.Sprintf("%s created NPM instance %q (#%d)", auditActorLabel(actor), created.Name, created.ID),
+		Metadata:   map[string]any{"name": created.Name, "url": created.URL, "username": created.Username, "enabled": created.Enabled},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, toNPMInstanceJSON(created))
 }
 
@@ -1865,6 +2133,20 @@ func (app *App) UpdateNPMInstance(c *gin.Context) {
 	}
 	app.npmRegistry.Invalidate(int(id))
 	updated, _ := app.database.GetNPMInstance(id)
+	actor := app.resolveAuditActor(c)
+	name := input.Name
+	if updated != nil && updated.Name != "" {
+		name = updated.Name
+	}
+	app.recordAudit(c, auditParams{
+		Action:     "npm_instance.update",
+		EntityType: "npm_instance",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s updated NPM instance %q (#%d)", auditActorLabel(actor), name, id),
+		Metadata:   map[string]any{"name": name, "url": input.URL, "username": input.Username, "enabled": enabled},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, toNPMInstanceJSON(updated))
 }
 
@@ -1879,6 +2161,16 @@ func (app *App) DeleteNPMInstance(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "npm_instance.delete",
+		EntityType: "npm_instance",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s deleted NPM instance #%d", auditActorLabel(actor), id),
+		Metadata:   map[string]any{"id": id},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "deleted"})
 }
 
@@ -1991,6 +2283,16 @@ func (app *App) CreateAutheliaInstance(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "authelia_instance.create",
+		EntityType: "authelia_instance",
+		EntityID:   auditEntityID(created.ID),
+		Summary:    fmt.Sprintf("%s created Authelia instance %q (#%d)", auditActorLabel(actor), created.Name, created.ID),
+		Metadata:   map[string]any{"name": created.Name, "config_path": created.ConfigPath, "enabled": created.Enabled, "default_policy": created.DefaultPolicy, "auto_sync": created.AutoSync},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, toAutheliaInstanceJSON(created))
 }
 
@@ -2066,6 +2368,16 @@ func (app *App) UpdateAutheliaInstance(c *gin.Context) {
 		return
 	}
 	updated, _ := app.database.GetAutheliaInstance(id)
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "authelia_instance.update",
+		EntityType: "authelia_instance",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s updated Authelia instance %q (#%d)", auditActorLabel(actor), name, id),
+		Metadata:   map[string]any{"name": name, "config_path": configPath, "enabled": enabled, "default_policy": defaultPolicy, "auto_sync": autoSync},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, toAutheliaInstanceJSON(updated))
 }
 
@@ -2079,6 +2391,16 @@ func (app *App) DeleteAutheliaInstance(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "authelia_instance.delete",
+		EntityType: "authelia_instance",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s deleted Authelia instance #%d", auditActorLabel(actor), id),
+		Metadata:   map[string]any{"id": id},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "deleted"})
 }
 
@@ -2660,6 +2982,16 @@ func (app *App) PauseKumaMonitor(c *gin.Context) {
 		return
 	}
 	app.requestSnapshotRefresh()
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "monitor.pause",
+		EntityType: "monitor",
+		EntityID:   strconv.Itoa(kumaID),
+		Summary:    fmt.Sprintf("%s paused monitor #%d on Kuma instance #%d", auditActorLabel(actor), kumaID, instanceID),
+		Metadata:   map[string]any{"instance_id": instanceID, "monitor_id": kumaID},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
@@ -2685,6 +3017,16 @@ func (app *App) ResumeKumaMonitor(c *gin.Context) {
 		return
 	}
 	app.requestSnapshotRefresh()
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "monitor.resume",
+		EntityType: "monitor",
+		EntityID:   strconv.Itoa(kumaID),
+		Summary:    fmt.Sprintf("%s resumed monitor #%d on Kuma instance #%d", auditActorLabel(actor), kumaID, instanceID),
+		Metadata:   map[string]any{"instance_id": instanceID, "monitor_id": kumaID},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
@@ -2806,6 +3148,16 @@ func (app *App) SetMonitorTags(c *gin.Context) {
 	}
 	res.Errors = errs
 	app.requestSnapshotRefresh()
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "monitor.tags.set",
+		EntityType: "monitor",
+		EntityID:   strconv.Itoa(kumaID),
+		Summary:    fmt.Sprintf("%s updated tags on monitor #%d (Kuma instance #%d): +%d/-%d", auditActorLabel(actor), kumaID, instanceID, len(res.Added), len(res.Removed)),
+		Metadata:   map[string]any{"instance_id": instanceID, "monitor_id": kumaID, "tags": desiredIDs, "added": res.Added, "removed": res.Removed, "errors": len(errs)},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, res)
 }
 
@@ -2847,6 +3199,14 @@ func (app *App) Reconcile(c *gin.Context) {
 	}
 
 	if !app.beginExclusiveRun(true) {
+		app.recordAudit(c, auditParams{
+			Action:     "reconcile.run",
+			EntityType: "reconcile",
+			Summary:    "Reconcile request rejected: a sync or reconcile is already running",
+			Metadata:   map[string]any{"reason": "already_running"},
+			Outcome:    "failure",
+			HTTPStatus: http.StatusConflict,
+		})
 		c.JSON(http.StatusConflict, gin.H{"error": "sync or reconcile already running"})
 		return
 	}
@@ -2867,6 +3227,16 @@ func (app *App) Reconcile(c *gin.Context) {
 		nil,
 	)
 
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "reconcile.run",
+		EntityType: "reconcile",
+		EntityID:   input.Service,
+		Summary:    fmt.Sprintf("%s ran reconcile (dry_run=%t, %d change(s))", auditActorLabel(actor), dryRun, len(result.Changes)),
+		Metadata:   map[string]any{"dry_run": dryRun, "service": input.Service, "changes": len(result.Changes)},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, result)
 }
 
@@ -2996,6 +3366,15 @@ func (app *App) DockerSync(c *gin.Context) {
 	ctx := context.WithoutCancel(c.Request.Context())
 
 	if !app.beginExclusiveRun(false) {
+		app.recordAudit(c, auditParams{
+			Action:     "sync.docker.start",
+			EntityType: "sync",
+			EntityID:   "docker",
+			Summary:    "Docker sync request rejected: another sync is already running",
+			Metadata:   map[string]any{"source": "docker", "reason": "already_running"},
+			Outcome:    "failure",
+			HTTPStatus: http.StatusConflict,
+		})
 		c.JSON(http.StatusConflict, gin.H{"error": "sync already running"})
 		return
 	}
@@ -3020,6 +3399,16 @@ func (app *App) DockerSync(c *gin.Context) {
 		app.notifySyncOutcome(ctx, run)
 	}()
 
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "sync.docker.start",
+		EntityType: "sync",
+		EntityID:   "docker",
+		Summary:    fmt.Sprintf("%s started Docker Compose sync", auditActorLabel(actor)),
+		Metadata:   map[string]any{"source": "docker"},
+		Outcome:    "success",
+		HTTPStatus: http.StatusAccepted,
+	})
 	c.JSON(http.StatusAccepted, gin.H{"status": "started", "source": "docker"})
 }
 
@@ -3027,6 +3416,15 @@ func (app *App) NPMSync(c *gin.Context) {
 	ctx := context.WithoutCancel(c.Request.Context())
 
 	if !app.beginExclusiveRun(false) {
+		app.recordAudit(c, auditParams{
+			Action:     "sync.npm.start",
+			EntityType: "sync",
+			EntityID:   "npm",
+			Summary:    "NPM sync request rejected: another sync is already running",
+			Metadata:   map[string]any{"source": "npm", "reason": "already_running"},
+			Outcome:    "failure",
+			HTTPStatus: http.StatusConflict,
+		})
 		c.JSON(http.StatusConflict, gin.H{"error": "sync already running"})
 		return
 	}
@@ -3052,6 +3450,16 @@ func (app *App) NPMSync(c *gin.Context) {
 		app.notifySyncOutcome(ctx, run)
 	}()
 
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "sync.npm.start",
+		EntityType: "sync",
+		EntityID:   "npm",
+		Summary:    fmt.Sprintf("%s started NPM sync", auditActorLabel(actor)),
+		Metadata:   map[string]any{"source": "npm"},
+		Outcome:    "success",
+		HTTPStatus: http.StatusAccepted,
+	})
 	c.JSON(http.StatusAccepted, gin.H{"status": "started", "source": "npm"})
 }
 
@@ -3851,6 +4259,14 @@ func (app *App) NotifyTest(c *gin.Context) {
 		if body.Channel != "" {
 			msg = fmt.Sprintf("Channel %q not found or disabled", body.Channel)
 		}
+		app.recordAudit(c, auditParams{
+			Action:     "notify.test",
+			EntityType: "notification",
+			Summary:    "Notification test failed: no enabled notification channels matched",
+			Metadata:   map[string]any{"channel": body.Channel, "tested": 0, "reason": "no_channels"},
+			Outcome:    "failure",
+			HTTPStatus: http.StatusBadRequest,
+		})
 		c.JSON(http.StatusBadRequest, gin.H{"ok": false, "error": msg})
 		return
 	}
@@ -3865,6 +4281,24 @@ func (app *App) NotifyTest(c *gin.Context) {
 	if !ok {
 		status = http.StatusInternalServerError
 	}
+	actor := app.resolveAuditActor(c)
+	channelNames := make([]string, 0, len(results))
+	for _, r := range results {
+		channelNames = append(channelNames, r.Channel)
+	}
+	outcome := "success"
+	if !ok {
+		outcome = "failure"
+	}
+	app.recordAudit(c, auditParams{
+		Action:     "notify.test",
+		EntityType: "notification",
+		EntityID:   body.Channel,
+		Summary:    fmt.Sprintf("%s sent a test notification to %d channel(s) (ok=%t)", auditActorLabel(actor), tested, ok),
+		Metadata:   map[string]any{"channel": body.Channel, "channels": channelNames, "tested": tested, "ok": ok},
+		Outcome:    outcome,
+		HTTPStatus: status,
+	})
 	c.JSON(status, gin.H{"ok": ok, "results": results})
 }
 
@@ -4391,6 +4825,16 @@ func (app *App) AutheliaResolveAlert(c *gin.Context) {
 	logging.LogInfo("authelia", "Alert resolved",
 		slog.Int64("alert_id", id),
 	)
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "authelia_alert.resolve",
+		EntityType: "authelia_alert",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s resolved Authelia alert #%d", auditActorLabel(actor), id),
+		Metadata:   map[string]any{"alert_id": id},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "resolved"})
 }
 
@@ -4529,6 +4973,16 @@ func (app *App) AutheliaAddTempAccess(c *gin.Context) {
 		slog.Time("expires_at", expiresAt),
 		slog.Bool("applied_to_config", added),
 	)
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "temp_access.create",
+		EntityType: "temp_access",
+		EntityID:   auditEntityID(rule.ID),
+		Summary:    fmt.Sprintf("%s granted temporary access to %s until %s", auditActorLabel(actor), normalizedIP, expiresAt.UTC().Format(time.RFC3339)),
+		Metadata:   map[string]any{"ip": normalizedIP, "reason": input.Reason, "expires_at": expiresAt.UTC().Format(time.RFC3339), "instance_id": instanceID, "applied": applied},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "created", "id": rule.ID, "applied": added, "ip": normalizedIP})
 }
 
@@ -4580,6 +5034,16 @@ func (app *App) AutheliaRevokeTempAccess(c *gin.Context) {
 	logging.LogInfo("authelia", "Temp access revoked",
 		slog.Int64("rule_id", id),
 	)
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "temp_access.revoke",
+		EntityType: "temp_access",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s revoked temporary access rule #%d (%s)", auditActorLabel(actor), id, rule.IP),
+		Metadata:   map[string]any{"ip": rule.IP, "reason": rule.Reason, "instance_id": rule.AutheliaInstanceID},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"status": "revoked"})
 }
 
@@ -4627,6 +5091,16 @@ func (app *App) AutheliaSync(c *gin.Context) {
 			slog.Int("instance_count", len(allResults)),
 			slog.Duration("duration", time.Since(start)),
 		)
+		actor := app.resolveAuditActor(c)
+		app.recordAudit(c, auditParams{
+			Action:     "authelia.sync",
+			EntityType: "authelia",
+			EntityID:   "all",
+			Summary:    fmt.Sprintf("%s ran Authelia sync across %d instance(s) (dry_run=%t)", auditActorLabel(actor), len(allResults), dryRun),
+			Metadata:   map[string]any{"dry_run": dryRun, "instances": len(allResults)},
+			Outcome:    "success",
+			HTTPStatus: http.StatusOK,
+		})
 		c.JSON(http.StatusOK, gin.H{
 			"dry_run":   dryRun,
 			"instances": allResults,
@@ -4711,6 +5185,15 @@ func (app *App) AutheliaSync(c *gin.Context) {
 		slog.Bool("dry_run", dryRun),
 		slog.Duration("duration", time.Since(start)),
 	)
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "authelia.sync",
+		EntityType: "authelia",
+		Summary:    fmt.Sprintf("%s ran legacy Authelia sync (dry_run=%t, +%d added, %d skipped, %d alerted)", auditActorLabel(actor), dryRun, added, skipped, alerted),
+		Metadata:   map[string]any{"dry_run": dryRun, "added": added, "skipped": skipped, "alerted": alerted},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"dry_run": dryRun, "actions": actions,
 		"added": added, "skipped": skipped, "alerted": alerted,
@@ -4776,6 +5259,16 @@ func (app *App) syncAutheliaInstance(c *gin.Context, inst *db.AutheliaInstance, 
 		slog.Int("alerted", alerted),
 		slog.Duration("duration", time.Since(start)),
 	)
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "authelia.sync",
+		EntityType: "authelia_instance",
+		EntityID:   auditEntityID(inst.ID),
+		Summary:    fmt.Sprintf("%s ran Authelia sync for instance %q (dry_run=%t, +%d added, %d skipped, %d alerted)", auditActorLabel(actor), inst.Name, dryRun, added, skipped, alerted),
+		Metadata:   map[string]any{"instance_id": inst.ID, "instance_name": inst.Name, "dry_run": dryRun, "added": added, "skipped": skipped, "alerted": alerted},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"dry_run": dryRun, "actions": actions,
 		"added": added, "skipped": skipped, "alerted": alerted,

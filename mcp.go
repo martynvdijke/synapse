@@ -82,13 +82,28 @@ func mcpAbortUnauthorized(c *gin.Context) {
 // and redirects are never consulted for /api/mcp.
 func (app *App) mcpAuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		deny := func() {
+			if c.Request.Method == http.MethodPost {
+				app.recordAudit(c, auditParams{
+					Action:     "mcp.auth.denied",
+					EntityType: "route",
+					EntityID:   "/api/mcp",
+					Summary:    "unauthenticated MCP request rejected",
+					Metadata:   map[string]any{"route": "/api/mcp"},
+					Outcome:    "denied",
+					HTTPStatus: http.StatusUnauthorized,
+					Actor:      &auditActor{ActorType: "anonymous", AuthMethod: "bearer"},
+				})
+			}
+			mcpAbortUnauthorized(c)
+		}
 		header := c.GetHeader("Authorization")
 		secret := ""
 		if strings.HasPrefix(header, "Bearer ") {
 			secret = strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
 		}
 		if secret == "" {
-			mcpAbortUnauthorized(c)
+			deny()
 			return
 		}
 
@@ -100,6 +115,7 @@ func (app *App) mcpAuthMiddleware() gin.HandlerFunc {
 					c.Set("api_token_id", token.ID)
 					c.Set("api_token_owner_id", token.OwnerID)
 					c.Set("mcp_auth", "api_token")
+					c.Set("auth_method", "api_token")
 					_ = app.database.TouchAPIToken(token.ID)
 					c.Next()
 					return
@@ -119,12 +135,14 @@ func (app *App) mcpAuthMiddleware() gin.HandlerFunc {
 				}
 				c.Set("user_id", userID)
 				c.Set("mcp_auth", "env_token")
+				c.Set("auth_method", "bearer")
+				setAuditActorSnapshot(c, auditActor{ActorType: "system", ActorUsername: "synapse_mcp_token", ActorRole: "admin", AuthMethod: "bearer"})
 				c.Next()
 				return
 			}
 		}
 
-		mcpAbortUnauthorized(c)
+		deny()
 	}
 }
 
@@ -217,11 +235,105 @@ func (app *App) MCPHandle(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 
 	result, rpcErr := app.mcpDispatch(c.Request.Context(), userID, req)
+	if req.Method == "tools/call" {
+		app.auditMCPToolCall(c, req, result, rpcErr)
+	}
 	if rpcErr != nil {
 		c.JSON(http.StatusOK, rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: rpcErr})
 		return
 	}
 	c.JSON(http.StatusOK, rpcResponse{JSONRPC: "2.0", ID: req.ID, Result: result})
+}
+
+// mcpWriteTool reports whether a tool mutates server state and therefore must
+// produce an audit record.
+func mcpWriteTool(name string) bool {
+	switch name {
+	case "create_alert_rule", "update_alert_rule", "delete_alert_rule",
+		"ack_incident", "resolve_incident", "resolve_authelia_alert",
+		"update_notification_preferences":
+		return true
+	default:
+		return false
+	}
+}
+
+// auditMCPToolCall records every write-tool invocation (success or failure)
+// with allow-listed argument metadata (sanitized by recordAudit).
+func (app *App) auditMCPToolCall(c *gin.Context, req rpcRequest, result any, rpcErr *rpcError) {
+	var params struct {
+		Name      string          `json:"name"`
+		Arguments json.RawMessage `json:"arguments"`
+	}
+	if err := json.Unmarshal(req.Params, &params); err != nil || !mcpWriteTool(params.Name) {
+		return
+	}
+	args := map[string]any{}
+	if len(params.Arguments) > 0 {
+		_ = json.Unmarshal(params.Arguments, &args)
+	}
+
+	entityType := "mcp"
+	switch params.Name {
+	case "create_alert_rule", "update_alert_rule", "delete_alert_rule":
+		entityType = "alert_rule"
+	case "ack_incident", "resolve_incident":
+		entityType = "incident"
+	case "resolve_authelia_alert":
+		entityType = "authelia_alert"
+	case "update_notification_preferences":
+		entityType = "notification_preferences"
+	}
+	entityID := ""
+	if v, ok := args["id"]; ok {
+		entityID = fmt.Sprint(v)
+	}
+	if entityType == "notification_preferences" {
+		userID := c.GetInt64("user_id")
+		if userID != 0 {
+			entityID = strconv.FormatInt(userID, 10)
+		}
+	}
+
+	outcome := "success"
+	failureReason := ""
+	if rpcErr != nil {
+		outcome = "failure"
+		failureReason = rpcErr.Message
+	} else if m, ok := result.(map[string]any); ok {
+		if isErr, _ := m["isError"].(bool); isErr {
+			outcome = "failure"
+			failureReason = "tool_error"
+		}
+	}
+
+	metadata := map[string]any{"tool": params.Name}
+	for k, v := range args {
+		metadata[k] = v
+	}
+	if failureReason != "" {
+		metadata["reason"] = failureReason
+	}
+
+	actor := app.resolveAuditActor(c)
+	summary := fmt.Sprintf("%s invoked MCP tool %s", auditActorLabel(actor), params.Name)
+	if v, ok := args["name"]; ok && fmt.Sprint(v) != "" {
+		summary += fmt.Sprintf(" (%s)", fmt.Sprint(v))
+	} else if entityID != "" {
+		summary += " (#" + entityID + ")"
+	}
+	if outcome != "success" {
+		summary += " — failed"
+	}
+	app.recordAudit(c, auditParams{
+		Action:     "mcp." + params.Name,
+		EntityType: entityType,
+		EntityID:   entityID,
+		Summary:    summary,
+		Metadata:   metadata,
+		Outcome:    outcome,
+		HTTPStatus: http.StatusOK,
+	})
 }
 
 var mcpSupportedLegacyProtocols = []string{

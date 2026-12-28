@@ -152,6 +152,16 @@ func (app *App) UpdateNotificationPreferences(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "notifications.preferences.update",
+		EntityType: "notification_preferences",
+		EntityID:   auditEntityID(userID),
+		Summary:    fmt.Sprintf("%s updated notification preferences", auditActorLabel(actor)),
+		Metadata:   map[string]any{"enabled": prefs.Enabled, "web_push": prefs.WebPush, "fcm": prefs.FCM, "new_item": prefs.NewItem},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{
 		"preferences": gin.H{
 			"enabled":  prefs.Enabled,
@@ -196,6 +206,16 @@ func (app *App) CreatePushSubscription(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "notifications.subscription.create",
+		EntityType: "push_subscription",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s registered a browser push subscription (#%d)", auditActorLabel(actor), id),
+		Metadata:   map[string]any{"subscription_id": id},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"id": id})
 }
 
@@ -217,6 +237,15 @@ func (app *App) DeletePushSubscription(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "notifications.subscription.delete",
+		EntityType: "push_subscription",
+		Summary:    fmt.Sprintf("%s removed a browser push subscription", auditActorLabel(actor)),
+		Metadata:   map[string]any{"user_id": userID},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
@@ -254,6 +283,16 @@ func (app *App) RegisterPushDevice(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "notifications.device.register",
+		EntityType: "push_device",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s registered a %s push device (#%d)", auditActorLabel(actor), input.Platform, id),
+		Metadata:   map[string]any{"device_id": id, "platform": input.Platform, "device_name": input.DeviceName},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"id": id})
 }
 
@@ -273,6 +312,16 @@ func (app *App) DeletePushDevice(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "notifications.device.delete",
+		EntityType: "push_device",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s removed push device #%d", auditActorLabel(actor), id),
+		Metadata:   map[string]any{"device_id": id},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"ok": true})
 }
 
@@ -287,6 +336,16 @@ func (app *App) TestPushNotification(c *gin.Context) {
 	if errs == nil {
 		errs = []string{}
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "notifications.push.test",
+		EntityType: "notification",
+		EntityID:   auditEntityID(userID),
+		Summary:    fmt.Sprintf("%s sent a push test to their devices (sent=%d, errors=%d)", auditActorLabel(actor), sent, len(errs)),
+		Metadata:   map[string]any{"sent": sent, "errors": len(errs)},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"sent": sent, "errors": errs})
 }
 
@@ -298,5 +357,14 @@ func (app *App) GenerateVAPIDKeysHandler(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "notifications.vapid.generate",
+		EntityType: "settings",
+		EntityID:   "vapid",
+		Summary:    fmt.Sprintf("%s generated a new VAPID key pair", auditActorLabel(actor)),
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"public_key": public, "private_key": private})
 }

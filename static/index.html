@@ -210,6 +210,11 @@
             </button>
         </li>
         <li class="nav-item" role="presentation">
+            <button class="nav-link" id="tab-btn-audit" role="tab" aria-selected="false" aria-controls="tab-audit" tabindex="-1" data-bs-toggle="tab" data-bs-target="#tab-audit" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-shield"></use></svg>Audit
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
             <button class="nav-link" id="tab-btn-settings" role="tab" aria-selected="false" aria-controls="tab-settings" tabindex="-1" data-bs-toggle="tab" data-bs-target="#tab-settings" type="button">
                 <svg class="ic" aria-hidden="true"><use href="#i-sliders"></use></svg>Settings
             </button>
@@ -838,6 +843,85 @@
                 </div>
                 <div class="text-center mt-2 log-more" id="log-load-more-area">
                     <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-log-load-more">Load More</button>
+                </div>
+            </section>
+        </div>
+
+        <div class="tab-pane fade" id="tab-audit" role="tabpanel" aria-labelledby="tab-btn-audit">
+            <section class="panel logs-panel mb-3" aria-labelledby="audit-title">
+                <div class="panel-head logs-head">
+                    <div class="panel-heading">
+                        <h2 class="panel-title" id="audit-title">Audit Log</h2>
+                        <p class="panel-sub">Account and security events plus every mutating operation, newest first. Passwords, tokens and secrets are never stored.</p>
+                    </div>
+                    <div class="log-actions d-flex gap-2 flex-wrap">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-audit-refresh">
+                            <svg class="ic" aria-hidden="true"><use href="#i-refresh"></use></svg><span>Refresh</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="log-filters">
+                    <div class="log-filter-field">
+                        <label class="form-label" for="audit-filter-actor">Actor</label>
+                        <input class="form-control form-control-sm" id="audit-filter-actor" placeholder="username, id or type" autocomplete="off">
+                    </div>
+                    <div class="log-filter-field">
+                        <label class="form-label" for="audit-filter-action">Action</label>
+                        <input class="form-control form-control-sm" id="audit-filter-action" placeholder="e.g. auth.login.success" autocomplete="off">
+                    </div>
+                    <div class="log-filter-field">
+                        <label class="form-label" for="audit-filter-entity-type">Entity type</label>
+                        <input class="form-control form-control-sm" id="audit-filter-entity-type" placeholder="e.g. user, token" autocomplete="off">
+                    </div>
+                    <div class="log-filter-field">
+                        <label class="form-label" for="audit-filter-ip">IP</label>
+                        <input class="form-control form-control-sm" id="audit-filter-ip" placeholder="client IP" autocomplete="off">
+                    </div>
+                    <div class="log-filter-field">
+                        <label class="form-label" for="audit-filter-status">Outcome</label>
+                        <select class="form-select form-select-sm" id="audit-filter-status">
+                            <option value="">All Outcomes</option>
+                            <option value="success">success</option>
+                            <option value="failure">failure</option>
+                            <option value="denied">denied</option>
+                        </select>
+                    </div>
+                    <div class="log-filter-field">
+                        <label class="form-label" for="audit-filter-from">From</label>
+                        <input class="form-control form-control-sm" id="audit-filter-from" type="date">
+                    </div>
+                    <div class="log-filter-field">
+                        <label class="form-label" for="audit-filter-to">To</label>
+                        <input class="form-control form-control-sm" id="audit-filter-to" type="date">
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+                    <button type="button" class="btn btn-primary btn-sm" id="btn-audit-apply">Apply Filters</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-audit-reset">Reset</button>
+                    <span class="small text-muted ms-auto" id="audit-page-info"></span>
+                </div>
+                <div class="table-responsive log-table-wrap" style="max-height:600px; overflow-y:auto;">
+                    <table class="table table-hover align-middle table-sm log-table" aria-label="Audit log">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th style="width:170px">Time</th>
+                                <th style="width:150px">Actor</th>
+                                <th style="width:110px">IP</th>
+                                <th style="width:200px">Action</th>
+                                <th style="width:140px">Entity</th>
+                                <th>Summary</th>
+                                <th style="width:110px">Outcome</th>
+                                <th style="width:110px">Details</th>
+                            </tr>
+                        </thead>
+                        <tbody id="audit-tbody" aria-live="polite">
+                            <tr><td colspan="8" class="text-center text-muted py-3">Loading audit entries…</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-audit-prev">Previous</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-audit-next">Next</button>
                 </div>
             </section>
         </div>

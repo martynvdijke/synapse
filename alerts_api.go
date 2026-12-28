@@ -151,6 +151,16 @@ func (app *App) CreateAlertRule(c *gin.Context) {
 	}
 	rule.ID = id
 	app.pushNotifier().NotifyNewItemAsync(c.Request.Context(), app.actorName(c), "alert rule", rule.Name)
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "alert_rule.create",
+		EntityType: "alert_rule",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s created alert rule %q (%s)", auditActorLabel(actor), rule.Name, rule.Type),
+		Metadata:   map[string]any{"name": rule.Name, "type": rule.Type, "subject": rule.Subject, "threshold_seconds": rule.Threshold, "enabled": rule.Enabled},
+		Outcome:    "success",
+		HTTPStatus: http.StatusCreated,
+	})
 	c.JSON(http.StatusCreated, rule)
 }
 
@@ -210,6 +220,16 @@ func (app *App) UpdateAlertRule(c *gin.Context) {
 		return
 	}
 	updated, _ := app.database.GetAlertRule(rule.ID)
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "alert_rule.update",
+		EntityType: "alert_rule",
+		EntityID:   auditEntityID(rule.ID),
+		Summary:    fmt.Sprintf("%s updated alert rule %q (#%d)", auditActorLabel(actor), rule.Name, rule.ID),
+		Metadata:   map[string]any{"name": rule.Name, "type": rule.Type, "subject": rule.Subject, "threshold_seconds": rule.Threshold, "enabled": rule.Enabled},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, updated)
 }
 
@@ -233,6 +253,16 @@ func (app *App) DeleteAlertRule(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "alert_rule.delete",
+		EntityType: "alert_rule",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s deleted alert rule %q (#%d)", auditActorLabel(actor), existing.Name, id),
+		Metadata:   map[string]any{"name": existing.Name, "type": existing.Type, "subject": existing.Subject},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"deleted": id})
 }
 
@@ -276,6 +306,16 @@ func (app *App) AckIncident(c *gin.Context) {
 		return
 	}
 	updated, _ := app.database.GetIncident(id)
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "incident.ack",
+		EntityType: "incident",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s acknowledged incident #%d (rule %q)", auditActorLabel(actor), id, inc.RuleName),
+		Metadata:   map[string]any{"rule_id": inc.RuleID, "rule_name": inc.RuleName, "subject": inc.Subject},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, updated)
 }
 
@@ -304,5 +344,15 @@ func (app *App) ResolveIncident(c *gin.Context) {
 		return
 	}
 	updated, _ := app.database.GetIncident(id)
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "incident.resolve",
+		EntityType: "incident",
+		EntityID:   auditEntityID(id),
+		Summary:    fmt.Sprintf("%s resolved incident #%d (rule %q)", auditActorLabel(actor), id, inc.RuleName),
+		Metadata:   map[string]any{"rule_id": inc.RuleID, "rule_name": inc.RuleName, "subject": inc.Subject},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, updated)
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -127,6 +128,16 @@ func (app *App) AutheliaAddWhitelist(c *gin.Context) {
 	if added {
 		status = "added"
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "authelia_whitelist.add",
+		EntityType: "authelia_whitelist",
+		EntityID:   ip,
+		Summary:    fmt.Sprintf("%s added %s to the Authelia allow-list (status=%s)", auditActorLabel(actor), ip, status),
+		Metadata:   map[string]any{"ip": ip, "instance_id": instanceID, "status": status},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"status": status, "added": added, "ip": ip, "instance_id": instanceID})
 }
 
@@ -159,5 +170,15 @@ func (app *App) AutheliaRemoveWhitelist(c *gin.Context) {
 	if removed {
 		status = "removed"
 	}
+	actor := app.resolveAuditActor(c)
+	app.recordAudit(c, auditParams{
+		Action:     "authelia_whitelist.remove",
+		EntityType: "authelia_whitelist",
+		EntityID:   ip,
+		Summary:    fmt.Sprintf("%s removed %s from the Authelia allow-list (status=%s)", auditActorLabel(actor), ip, status),
+		Metadata:   map[string]any{"ip": ip, "instance_id": instanceID, "status": status},
+		Outcome:    "success",
+		HTTPStatus: http.StatusOK,
+	})
 	c.JSON(http.StatusOK, gin.H{"status": status, "removed": removed, "ip": ip, "instance_id": instanceID})
 }

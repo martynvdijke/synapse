@@ -17,6 +17,7 @@ export const ALL_TABS: TabDef[] = [
     { id: 'authelia', label: 'Authelia', btnId: 'tab-btn-authelia' },
     { id: 'alerts', label: 'Alerts', btnId: 'tab-btn-alerts' },
     { id: 'logs', label: 'Logs', btnId: 'tab-btn-logs' },
+    { id: 'audit', label: 'Audit', btnId: 'tab-btn-audit' },
     // Settings is always visible — not listed so it can't be hidden.
 ];
 
