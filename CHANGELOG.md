@@ -1,3 +1,10 @@
+# [1.44.0](https://github.com/martynvdijke/synapse/compare/v1.43.0...v1.44.0) (2026-12-30)
+
+
+### Features
+
+* **email:** send invite emails and add SMTP email verification ([aca74ed](https://github.com/martynvdijke/synapse/commit/aca74ed0629309745acbc38682ade612b1a04caa))
+
 # [1.43.0](https://github.com/martynvdijke/synapse/compare/v1.42.0...v1.43.0) (2026-12-30)
 
 
