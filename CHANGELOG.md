@@ -1,3 +1,10 @@
+# [1.43.0](https://github.com/martynvdijke/synapse/compare/v1.42.0...v1.43.0) (2026-12-30)
+
+
+### Features
+
+* **ui:** add mobile hamburger navigation and refresh UI assets ([5d9995e](https://github.com/martynvdijke/synapse/commit/5d9995ec7a2b89b81720e61837a4f74f66951ac0))
+
 # [1.42.0](https://github.com/martynvdijke/synapse/compare/v1.41.1...v1.42.0) (2026-12-30)
 
 
