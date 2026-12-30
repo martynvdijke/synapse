@@ -1,3 +1,10 @@
+# [1.42.0](https://github.com/martynvdijke/synapse/compare/v1.41.1...v1.42.0) (2026-12-30)
+
+
+### Features
+
+* **ui:** add invite codes shortcut to Authelia tab ([60ef593](https://github.com/martynvdijke/synapse/commit/60ef5937daefb80b93cbd91e48dba3cdf5ef68d9))
+
 ## [1.41.1](https://github.com/martynvdijke/synapse/compare/v1.41.0...v1.41.1) (2026-12-30)
 
 # [1.41.0](https://github.com/martynvdijke/synapse/compare/v1.40.1...v1.41.0) (2026-12-28)
