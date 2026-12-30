@@ -198,6 +198,16 @@ export function refreshNotificationBadge(): void {
             ? 'Notifications, ' + state.unread + ' unread'
             : 'Notifications');
     }
+    // Mirror the unread badge in the mobile navigation drawer.
+    document.querySelectorAll<HTMLElement>('[data-notification-badge]').forEach(function(el) {
+        el.textContent = label || '0';
+        el.classList.toggle('d-none', label === '');
+    });
+    document.querySelectorAll<HTMLElement>('[data-drawer-action="notifications"]').forEach(function(el) {
+        el.setAttribute('aria-label', label
+            ? 'Notifications, ' + state.unread + ' unread'
+            : 'Notifications');
+    });
 }
 
 export function sendTestNotification(): Promise<void> {

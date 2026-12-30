@@ -8,7 +8,7 @@
     <meta name="color-scheme" content="light">
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="/dist/app.css" rel="stylesheet">
+    <link href="/dist/app.css?v={{ .Version }}" rel="stylesheet">
 </head>
 <body>
 <a href="#main-content" class="skip-link">Skip to content</a>
@@ -36,6 +36,10 @@
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></symbol>
     <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></symbol>
+    <symbol id="i-display" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></symbol>
 </svg>
 
 <nav class="navbar navbar-dark bg-dark app-navbar px-3 px-lg-4" aria-label="Main navigation">
@@ -63,7 +67,23 @@
             <svg class="ic" aria-hidden="true"><use href="#i-logout"></use></svg><span>Logout</span>
         </button>
     </div>
+    <button type="button" class="btn btn-nav btn-icon mobile-nav-trigger ms-auto" id="btn-mobile-menu"
+            aria-label="Open navigation menu" aria-controls="mobile-nav-drawer" aria-expanded="false" title="Menu">
+        <svg class="ic" aria-hidden="true"><use href="#i-menu"></use></svg>
+    </button>
 </nav>
+
+<!-- Mobile sticky current-tab bar (shown below the navbar on small screens) -->
+<div class="mobile-tab-bar" id="mobile-tab-bar">
+    <button type="button" class="mobile-tab-current" id="btn-mobile-tabs"
+            aria-controls="mobile-nav-drawer" aria-expanded="false"
+            aria-label="Current tab: Docker Compose. Open navigation menu.">
+        <span class="mobile-tab-menu-icon" aria-hidden="true"><svg class="ic"><use href="#i-menu"></use></svg></span>
+        <svg class="ic mobile-tab-current-icon" aria-hidden="true"><use id="mobile-tab-icon-use" href="#i-box"></use></svg>
+        <span class="mobile-tab-current-label" id="mobile-tab-current-label">Docker Compose</span>
+        <svg class="ic mobile-tab-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+    </button>
+</div>
 
 <div class="container-fluid app-shell px-3 px-md-4" id="main-content">
     <div class="stat-grid mb-4" aria-label="Service statistics">
@@ -1631,6 +1651,88 @@
     </div>
 </div>
 
+<!-- Mobile navigation drawer -->
+<div class="mobile-nav-backdrop" id="mobile-nav-backdrop" aria-hidden="true"></div>
+<aside class="mobile-nav-drawer" id="mobile-nav-drawer" role="dialog" aria-modal="true"
+       aria-labelledby="mobile-nav-title" aria-hidden="true" tabindex="-1" inert>
+    <div class="mobile-nav-head">
+        <div class="mobile-nav-brand">
+            <span class="brand-mark" aria-hidden="true"><svg class="ic"><use href="#i-brand"></use></svg></span>
+            <div class="mobile-nav-brand-text">
+                <div class="mobile-nav-title" id="mobile-nav-title">Synapse</div>
+                <div class="mobile-nav-sub">Navigation</div>
+            </div>
+        </div>
+        <button type="button" class="mobile-nav-close" id="btn-mobile-nav-close" aria-label="Close navigation menu">
+            <svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+    </div>
+    <div class="mobile-nav-scroll">
+        <p class="mobile-nav-section-label" id="mobile-nav-tabs-label">Dashboard</p>
+        <nav class="mobile-nav-tabs" aria-labelledby="mobile-nav-tabs-label">
+            <button type="button" class="mobile-nav-tab is-active" id="drawer-tab-docker" data-drawer-tab="docker" aria-current="page">
+                <svg class="ic" aria-hidden="true"><use href="#i-box"></use></svg><span>Docker Compose</span>
+            </button>
+            <button type="button" class="mobile-nav-tab" id="drawer-tab-kuma" data-drawer-tab="kuma">
+                <svg class="ic" aria-hidden="true"><use href="#i-activity"></use></svg><span>Uptime Kuma</span>
+            </button>
+            <button type="button" class="mobile-nav-tab" id="drawer-tab-npm" data-drawer-tab="npm">
+                <svg class="ic" aria-hidden="true"><use href="#i-globe"></use></svg><span>NPM Hosts</span>
+            </button>
+            <button type="button" class="mobile-nav-tab" id="drawer-tab-history" data-drawer-tab="history">
+                <svg class="ic" aria-hidden="true"><use href="#i-history"></use></svg><span>Sync History</span>
+            </button>
+            <button type="button" class="mobile-nav-tab" id="drawer-tab-events" data-drawer-tab="events">
+                <svg class="ic" aria-hidden="true"><use href="#i-zap"></use></svg><span>Events</span>
+            </button>
+            <button type="button" class="mobile-nav-tab" id="drawer-tab-authelia" data-drawer-tab="authelia">
+                <svg class="ic" aria-hidden="true"><use href="#i-shield"></use></svg><span>Authelia</span>
+            </button>
+            <button type="button" class="mobile-nav-tab" id="drawer-tab-alerts" data-drawer-tab="alerts">
+                <svg class="ic" aria-hidden="true"><use href="#i-bell"></use></svg><span>Alerts</span>
+            </button>
+            <button type="button" class="mobile-nav-tab" id="drawer-tab-logs" data-drawer-tab="logs">
+                <svg class="ic" aria-hidden="true"><use href="#i-list"></use></svg><span>Logs</span>
+            </button>
+            <button type="button" class="mobile-nav-tab" id="drawer-tab-audit" data-drawer-tab="audit">
+                <svg class="ic" aria-hidden="true"><use href="#i-shield"></use></svg><span>Audit</span>
+            </button>
+            <button type="button" class="mobile-nav-tab" id="drawer-tab-settings" data-drawer-tab="settings">
+                <svg class="ic" aria-hidden="true"><use href="#i-sliders"></use></svg><span>Settings</span>
+            </button>
+        </nav>
+
+        <p class="mobile-nav-section-label" id="mobile-nav-actions-label">Actions</p>
+        <div class="mobile-nav-actions" role="group" aria-labelledby="mobile-nav-actions-label">
+            <a href="/overview" class="mobile-nav-action mobile-nav-action--board">
+                <svg class="ic" aria-hidden="true"><use href="#i-board"></use></svg>
+                <span class="mobile-nav-action-label">Board</span>
+                <span class="mobile-nav-action-hint">Overview dashboard</span>
+            </a>
+            <button type="button" class="mobile-nav-action" id="drawer-btn-notifications" data-drawer-action="notifications">
+                <svg class="ic" aria-hidden="true"><use href="#i-bell"></use></svg>
+                <span class="mobile-nav-action-label">Notifications</span>
+                <span class="mobile-nav-badge d-none" data-notification-badge>0</span>
+            </button>
+            <button type="button" class="mobile-nav-action" id="drawer-btn-refresh" data-drawer-action="refresh">
+                <svg class="ic" aria-hidden="true"><use href="#i-refresh"></use></svg>
+                <span class="mobile-nav-action-label">Refresh data</span>
+            </button>
+            <button type="button" class="mobile-nav-action" id="drawer-btn-eink" data-drawer-action="eink" aria-pressed="false">
+                <svg class="ic" aria-hidden="true"><use href="#i-display"></use></svg>
+                <span class="mobile-nav-action-label">E-ink mode</span>
+                <span class="mobile-nav-state" data-eink-state>Off</span>
+            </button>
+            <button type="button" class="mobile-nav-action mobile-nav-action--danger" id="drawer-btn-logout" data-drawer-action="logout">
+                <svg class="ic" aria-hidden="true"><use href="#i-logout"></use></svg>
+                <span class="mobile-nav-action-label">Log out</span>
+            </button>
+        </div>
+
+        <div class="mobile-nav-foot">Synapse <span>v{{ .Version }}</span></div>
+    </div>
+</aside>
+
 <!-- Monitor Edit Modal -->
 <div class="modal fade" id="monitor-edit-modal" tabindex="-1" aria-labelledby="monitor-edit-title" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
@@ -1786,6 +1888,6 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script type="module" src="/dist/app.js"></script>
+<script type="module" src="/dist/app.js?v={{ .Version }}"></script>
 </body>
 </html>

@@ -22,6 +22,7 @@ import { getVisibleTabButtons } from './tabVisibility';
 import './tabVisibility';
 import { initNotifications } from './notifications';
 import { initTableFilters } from './tableFilter';
+import { initMobileNav } from './mobileNav';
 
 // Wire SSE refreshAll reference
 setRefreshAll(refreshAll);
@@ -31,6 +32,7 @@ initAuditTab();
 setupLinkEditorListeners();
 setupMonitorEditListeners();
 initEink();
+initMobileNav();
 
 // ─── Event listeners
 document.getElementById('btn-docker')!.addEventListener('click', function() {

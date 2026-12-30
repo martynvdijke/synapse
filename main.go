@@ -608,12 +608,13 @@ func main() {
 	// handler audit record (must wrap the auth middleware chain).
 	r.Use(app.auditMiddleware())
 
-	// Allow the browser to cache built assets (static/dist) for an hour;
-	// index.html is revalidated via no-cache in the Dashboard handler.
+	// HTML and UI assets must revalidate so a normal refresh picks up a new
+	// deployment instead of serving stale JS/CSS for up to an hour. Conditional
+	// requests still return 304 via Last-Modified/ETag from the file server.
 	r.Use(func(c *gin.Context) {
 		p := c.Request.URL.Path
 		if strings.HasPrefix(p, "/dist/") || strings.HasPrefix(p, "/static/") {
-			c.Header("Cache-Control", "public, max-age=3600")
+			c.Header("Cache-Control", "no-cache")
 		}
 		c.Next()
 	})

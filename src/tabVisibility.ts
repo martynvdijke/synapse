@@ -81,6 +81,15 @@ export function applyTabVisibility(): void {
         else btn.classList.toggle('d-none', isHidden);
         // aria-hidden for accessibility
         btn.setAttribute('aria-hidden', isHidden ? 'true' : 'false');
+
+        // Mirror visibility in the mobile navigation drawer.
+        var drawerItem = document.querySelector<HTMLElement>('[data-drawer-tab="' + tab.id + '"]');
+        if (drawerItem) {
+            drawerItem.classList.toggle('d-none', isHidden);
+            if (isHidden) drawerItem.setAttribute('hidden', '');
+            else drawerItem.removeAttribute('hidden');
+            drawerItem.setAttribute('aria-hidden', isHidden ? 'true' : 'false');
+        }
     });
 
     // If the active tab is now hidden, switch to first visible one

@@ -34,6 +34,14 @@ export function applyEink(active: boolean, wallboard: boolean): void {
     root.classList.toggle('eink-wallboard', active && wallboard);
     var btn = document.getElementById('btn-eink');
     if (btn) btn.textContent = active ? 'E-ink: On' : 'E-ink: Off';
+
+    // Mirror the state in the mobile navigation drawer.
+    document.querySelectorAll<HTMLElement>('[data-eink-state]').forEach(function(el) {
+        el.textContent = active ? 'On' : 'Off';
+    });
+    document.querySelectorAll<HTMLElement>('[data-drawer-action="eink"]').forEach(function(el) {
+        el.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
 }
 
 export function toggleEink(): void {
@@ -87,4 +95,3 @@ export function initEink(): void {
     var btn = document.getElementById('btn-eink');
     if (btn) btn.addEventListener('click', toggleEink);
 }
-
