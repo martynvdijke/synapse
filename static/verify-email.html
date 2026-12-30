@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light">
+    <meta name="theme-color" content="#f4efe6">
+    <title>Synapse — Verify Email</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='13' fill='%23c2410c'/%3E%3Ccircle cx='24' cy='24' r='4.5' fill='%23fff'/%3E%3Ccircle cx='14' cy='14' r='3' fill='%23fff'/%3E%3Ccircle cx='34' cy='14' r='3' fill='%23fff'/%3E%3Ccircle cx='14' cy='34' r='3' fill='%23fff'/%3E%3Ccircle cx='34' cy='34' r='3' fill='%23fff'/%3E%3C/svg%3E">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/static/css/auth.css" rel="stylesheet">
+    <link href="/static/css/eink.css" rel="stylesheet">
+</head>
+<body>
+    <div class="auth-shell">
+        <main class="auth-card verify-card" aria-labelledby="auth-title">
+            <header class="auth-brand">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" focusable="false">
+                        <defs>
+                            <linearGradient id="synapseLogoGrad" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+                                <stop offset="0" stop-color="#f59e0b"/>
+                                <stop offset=".55" stop-color="#ea580c"/>
+                                <stop offset="1" stop-color="#b91c1c"/>
+                            </linearGradient>
+                        </defs>
+                        <rect class="logo-bg" width="48" height="48" rx="13" fill="url(#synapseLogoGrad)"/>
+                        <path class="logo-lines" d="M16.5 16.5 21.4 21.4M31.5 16.5 26.6 21.4M16.5 31.5 21.4 26.6M31.5 31.5 26.6 26.6" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity=".72"/>
+                        <circle class="logo-node" cx="24" cy="24" r="8.4" fill="none" stroke="#ffffff" stroke-width="1.6" opacity=".45"/>
+                        <circle class="logo-node" cx="24" cy="24" r="4.2" fill="#ffffff"/>
+                        <circle class="logo-node" cx="14" cy="14" r="2.7" fill="#ffffff"/>
+                        <circle class="logo-node" cx="34" cy="14" r="2.7" fill="#ffffff"/>
+                        <circle class="logo-node" cx="14" cy="34" r="2.7" fill="#ffffff"/>
+                        <circle class="logo-node" cx="34" cy="34" r="2.7" fill="#ffffff"/>
+                    </svg>
+                </span>
+                <span class="brand-name">Synapse</span>
+                <span class="auth-chip">Verify</span>
+            </header>
+
+            <div class="auth-heading">
+                <h1 id="auth-title">Confirm your email</h1>
+                <p class="auth-subtitle" id="verify-subtitle">Confirm the email address on your Synapse account.</p>
+            </div>
+
+            <div id="error" class="alert alert-danger auth-alert d-none" role="alert" aria-live="assertive"></div>
+
+            <form id="verify-form">
+                <p class="form-hint" style="margin-bottom:18px">Click the button below to confirm your email address. This link can only be used once and expires after 7 days.</p>
+                <button type="submit" class="btn btn-primary auth-submit w-100" id="verify-submit">
+                    <span class="spinner-border spinner-border-sm btn-spinner" aria-hidden="true"></span>
+                    <span class="btn-label">Confirm email</span>
+                </button>
+            </form>
+
+            <div id="result" class="auth-result d-none" role="status" aria-live="polite" tabindex="-1">
+                <div id="result-alert" class="alert auth-alert auth-alert--success"></div>
+                <p id="result-detail" class="form-hint d-none"></p>
+                <a href="/" class="btn btn-primary auth-submit w-100">Continue to dashboard</a>
+                <p class="auth-footnote" style="margin-top:1rem">
+                    <a href="/login">Go to sign in</a>
+                </p>
+            </div>
+
+            <p class="auth-footnote" id="back-login" style="margin-top:1rem">
+                <a href="/login">Back to sign in</a>
+            </p>
+        </main>
+    </div>
+
+    <script src="/static/js/eink.js"></script>
+    <script>
+        (function () {
+            var form = document.getElementById('verify-form');
+            var errorDiv = document.getElementById('error');
+            var resultDiv = document.getElementById('result');
+            var resultAlert = document.getElementById('result-alert');
+            var resultDetail = document.getElementById('result-detail');
+            var headingEl = document.getElementById('auth-title');
+            var subtitleEl = document.getElementById('verify-subtitle');
+            var backLogin = document.getElementById('back-login');
+            var submitBtn = document.getElementById('verify-submit');
+            var submitLabel = submitBtn.querySelector('.btn-label');
+            var idleLabel = submitLabel ? submitLabel.textContent : 'Confirm email';
+
+            var params = new URLSearchParams(window.location.search);
+            var token = (params.get('token') || '').trim();
+
+            function showError(message) {
+                errorDiv.textContent = message;
+                errorDiv.classList.remove('d-none');
+            }
+
+            function clearError() {
+                errorDiv.classList.add('d-none');
+                errorDiv.textContent = '';
+            }
+
+            function setLoading(loading) {
+                submitBtn.disabled = loading;
+                submitBtn.classList.toggle('is-loading', loading);
+                submitBtn.setAttribute('aria-busy', loading ? 'true' : 'false');
+                if (submitLabel) submitLabel.textContent = loading ? 'Confirming…' : idleLabel;
+            }
+
+            function showInvalid(message) {
+                showError(message);
+                form.classList.add('d-none');
+                if (backLogin) backLogin.classList.remove('d-none');
+            }
+
+            function showVerified(data) {
+                form.classList.add('d-none');
+                if (backLogin) backLogin.classList.add('d-none');
+                if (headingEl) headingEl.textContent = 'Email verified';
+                if (subtitleEl) subtitleEl.textContent = 'Your email address is confirmed.';
+                resultDiv.classList.remove('d-none');
+                var email = data.email || 'your email address';
+                var confirmationSent = !!data.confirmation_email_sent;
+                resultAlert.className = 'alert auth-alert ' + (confirmationSent ? 'auth-alert--success' : 'auth-alert--warning');
+                if (confirmationSent) {
+                    resultAlert.textContent = 'Your email address (' + email + ') is verified. A confirmation email has been sent to you.';
+                } else {
+                    resultAlert.textContent = 'Your email address (' + email + ') is verified, but the confirmation email could not be sent'
+                        + (data.confirmation_email_error ? ': ' + data.confirmation_email_error : '.');
+                }
+                resultDetail.textContent = 'You can now continue to your dashboard or sign in again.';
+                resultDetail.classList.remove('d-none');
+                try { resultDiv.focus({ preventScroll: true }); } catch (_) {}
+            }
+
+            if (!token) {
+                showInvalid('This verification link is missing its token. Please use the link from your email or sign in again.');
+            }
+
+            form.addEventListener('submit', function (e) {
+                e.preventDefault();
+                if (!token) {
+                    showInvalid('This verification link is missing its token. Please use the link from your email or sign in again.');
+                    return;
+                }
+                clearError();
+                setLoading(true);
+                fetch('/api/auth/verify-email', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ token: token })
+                }).then(function (r) {
+                    return r.json().then(function (d) { return { ok: r.ok, data: d }; }).catch(function () {
+                        return { ok: false, data: {} };
+                    });
+                }).then(function (res) {
+                    if (!res.ok || (res.data && res.data.error)) {
+                        setLoading(false);
+                        showInvalid((res.data && res.data.error) || 'This verification link is invalid or has expired.');
+                        return;
+                    }
+                    showVerified(res.data || {});
+                }).catch(function () {
+                    showError('Could not reach the server. Please try again.');
+                    setLoading(false);
+                });
+            });
+        })();
+    </script>
+</body>
+</html>

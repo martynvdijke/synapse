@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -42,6 +44,15 @@ func setupTest(t *testing.T) (*App, *gin.Engine) {
 	t.Setenv("KUMA_URL", "http://localhost:3001")
 	t.Setenv("KUMA_USER", "admin")
 	t.Setenv("KUMA_PASS", "")
+	t.Setenv("SMTP_ENABLED", "")
+	t.Setenv("SMTP_HOST", "")
+	t.Setenv("SMTP_PORT", "")
+	t.Setenv("SMTP_SECURITY", "")
+	t.Setenv("SMTP_USERNAME", "")
+	t.Setenv("SMTP_PASSWORD", "")
+	t.Setenv("SMTP_FROM_EMAIL", "")
+	t.Setenv("SMTP_FROM_NAME", "")
+	t.Setenv("PUBLIC_URL", "")
 
 	tmpDB := t.TempDir() + "/test.db"
 	database, err := db.Open(tmpDB)
@@ -1013,6 +1024,7 @@ func setupRouter(app *App) *gin.Engine {
 	r.GET("/", app.DashboardPage)
 	r.GET("/login", func(c *gin.Context) { c.HTML(http.StatusOK, "login.html", nil) })
 	r.GET("/register", app.RegisterPage)
+	r.GET("/verify-email", app.VerifyEmailPage)
 	r.GET("/setup", func(c *gin.Context) { c.HTML(http.StatusOK, "setup.html", nil) })
 	r.GET("/overview", app.OverviewPage)
 	r.GET("/board", app.OverviewPage)
@@ -1021,6 +1033,7 @@ func setupRouter(app *App) *gin.Engine {
 	r.POST("/api/login", app.HandleLogin)
 	r.GET("/api/auth/invites/:code", app.GetInviteInfo)
 	r.POST("/api/auth/register", app.RegisterWithInvite)
+	r.POST("/api/auth/verify-email", app.VerifyEmail)
 	app.registerOIDCRoutes(r)
 
 	// Read-only MCP server (Streamable HTTP, bearer token only).
@@ -1036,6 +1049,7 @@ func setupRouter(app *App) *gin.Engine {
 	{
 		api.POST("/logout", app.HandleLogout)
 		api.GET("/auth/me", app.HandleMe)
+		api.POST("/auth/verify-email/resend", app.ResendVerificationEmail)
 		api.GET("/settings", app.GetSettings)
 		api.GET("/dashboard", app.Dashboard)
 		api.GET("/status", app.Status)
@@ -1120,6 +1134,8 @@ func setupRouter(app *App) *gin.Engine {
 			mut.DELETE("/users/:id", app.requireAdmin, app.DeleteAdminUser)
 			mut.POST("/invites", app.requireAdmin, app.CreateInvite)
 			mut.POST("/invites/:id/revoke", app.requireAdmin, app.RevokeInvite)
+			mut.POST("/invites/:id/send-email", app.requireAdmin, app.SendInviteEmail)
+			mut.POST("/email/test", app.SendTestEmail)
 			mut.POST("/authelia-instances", app.CreateAutheliaInstance)
 			mut.PUT("/authelia-instances/:id", app.UpdateAutheliaInstance)
 			mut.DELETE("/authelia-instances/:id", app.DeleteAutheliaInstance)
@@ -2636,5 +2652,368 @@ func TestAppAlertStateUsesStatusKnown(t *testing.T) {
 	}
 	if snap.MonitorDown["up"] {
 		t.Error("an up monitor must not be reported down")
+	}
+}
+
+// --- test SMTP fake ---------------------------------------------------------
+
+type testSMTPMessage struct {
+	From string
+	To   string
+	Data string
+}
+
+func (m testSMTPMessage) Body() string {
+	if i := strings.Index(m.Data, "\r\n\r\n"); i >= 0 {
+		return m.Data[i+4:]
+	}
+	return m.Data
+}
+
+type testSMTPServer struct {
+	host     string
+	port     int
+	listener net.Listener
+	messages chan testSMTPMessage
+}
+
+func startTestSMTPServer(t *testing.T) *testSMTPServer {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("start fake smtp: %v", err)
+	}
+	host, portStr, err := net.SplitHostPort(ln.Addr().String())
+	if err != nil {
+		ln.Close()
+		t.Fatalf("split smtp addr: %v", err)
+	}
+	port, _ := strconv.Atoi(portStr)
+	srv := &testSMTPServer{
+		host:     host,
+		port:     port,
+		listener: ln,
+		messages: make(chan testSMTPMessage, 16),
+	}
+	t.Cleanup(func() { ln.Close() })
+	go srv.acceptLoop()
+	return srv
+}
+
+func (s *testSMTPServer) acceptLoop() {
+	for {
+		conn, err := s.listener.Accept()
+		if err != nil {
+			return
+		}
+		go s.handleConn(conn)
+	}
+}
+
+func (s *testSMTPServer) handleConn(conn net.Conn) {
+	defer conn.Close()
+	r := bufio.NewReader(conn)
+	write := func(line string) { _, _ = conn.Write([]byte(line + "\r\n")) }
+	write("220 fake.local ESMTP")
+	var msg testSMTPMessage
+	var dataLines []string
+	inData := false
+	for {
+		line, err := r.ReadString('\n')
+		if err != nil {
+			return
+		}
+		line = strings.TrimRight(line, "\r\n")
+		if inData {
+			if line == "." {
+				inData = false
+				msg.Data = strings.Join(dataLines, "\r\n")
+				s.messages <- msg
+				msg = testSMTPMessage{}
+				dataLines = nil
+				write("250 queued")
+				continue
+			}
+			if strings.HasPrefix(line, "..") {
+				line = line[1:]
+			}
+			dataLines = append(dataLines, line)
+			continue
+		}
+		upper := strings.ToUpper(line)
+		switch {
+		case strings.HasPrefix(upper, "EHLO"), strings.HasPrefix(upper, "HELO"):
+			write("250-fake.local")
+			write("250 AUTH PLAIN")
+		case strings.HasPrefix(upper, "AUTH PLAIN"):
+			write("235 authenticated")
+		case strings.HasPrefix(upper, "MAIL FROM:"):
+			msg.From = strings.Trim(strings.TrimSpace(line[len("MAIL FROM:"):]), "<>")
+			write("250 ok")
+		case strings.HasPrefix(upper, "RCPT TO:"):
+			msg.To = strings.Trim(strings.TrimSpace(line[len("RCPT TO:"):]), "<>")
+			write("250 ok")
+		case upper == "DATA":
+			write("354 end data with <CR><LF>.<CR><LF>")
+			inData = true
+		case upper == "QUIT":
+			write("221 bye")
+			return
+		default:
+			write("250 ok")
+		}
+	}
+}
+
+func (s *testSMTPServer) nextMessage(t *testing.T) testSMTPMessage {
+	t.Helper()
+	select {
+	case m := <-s.messages:
+		return m
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for fake SMTP message")
+		return testSMTPMessage{}
+	}
+}
+
+func configureTestSMTP(t *testing.T, app *App, host string, port int, publicURL string) {
+	t.Helper()
+	pairs := map[string]string{
+		"smtp_enabled":    "true",
+		"smtp_host":       host,
+		"smtp_port":       strconv.Itoa(port),
+		"smtp_security":   "none",
+		"smtp_username":   "",
+		"smtp_password":   "",
+		"smtp_from_email": "noreply@example.com",
+		"smtp_from_name":  "Synapse Test",
+		"public_url":      publicURL,
+	}
+	if err := app.database.SaveSettingsMap(pairs); err != nil {
+		t.Fatalf("configure test smtp: %v", err)
+	}
+}
+
+func unusedTestPort(t *testing.T) (string, int) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("reserve port: %v", err)
+	}
+	host, portStr, _ := net.SplitHostPort(ln.Addr().String())
+	port, _ := strconv.Atoi(portStr)
+	ln.Close()
+	return host, port
+}
+
+func createSessionWithTokenForUser(t *testing.T, app *App, username, email string, isAdmin bool) (string, int64) {
+	t.Helper()
+	uid, err := app.database.CreateUser(username, "$2a$10$dummyhashnotusedfortest", email, isAdmin)
+	if err != nil {
+		t.Fatalf("create user %s: %v", username, err)
+	}
+	sid := generateSessionID()
+	if _, err := app.database.CreateSession(sid, uid, false, "", nil, time.Hour); err != nil {
+		t.Fatalf("create session for %s: %v", username, err)
+	}
+	secret := generateAPIToken()
+	if _, err := app.database.CreateAPIToken(uid, "test", hashToken(secret), nil); err != nil {
+		t.Fatalf("create token for %s: %v", username, err)
+	}
+	testTokensMu.Lock()
+	testTokens[sid] = secret
+	testTokensMu.Unlock()
+	return sid, uid
+}
+
+func TestSettingsSMTPRoundTripMasking(t *testing.T) {
+	app, r := setupTest(t)
+	sessionID := createTestSession(t, app)
+
+	body := `{
+		"smtp_enabled": true,
+		"smtp_host": "smtp.example.com",
+		"smtp_port": 465,
+		"smtp_security": "tls",
+		"smtp_username": "mailer",
+		"smtp_password": "super-secret-smtp",
+		"smtp_from_email": "noreply@example.com",
+		"smtp_from_name": "Synapse",
+		"public_url": "https://synapse.example.com"
+	}`
+	req := authRequest(t, "POST", "/api/settings", body, sessionID)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("save smtp settings: %d %s", w.Code, w.Body.String())
+	}
+
+	req = authRequest(t, "GET", "/api/settings", "", sessionID)
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("get settings: %d", w.Code)
+	}
+	var s map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &s); err != nil {
+		t.Fatalf("decode settings: %v", err)
+	}
+	if s["smtp_enabled"] != true || s["smtp_host"] != "smtp.example.com" ||
+		s["smtp_port"] != float64(465) || s["smtp_security"] != "tls" ||
+		s["smtp_username"] != "mailer" || s["smtp_from_email"] != "noreply@example.com" ||
+		s["smtp_from_name"] != "Synapse" || s["public_url"] != "https://synapse.example.com" {
+		t.Fatalf("unexpected smtp settings response: %v", s)
+	}
+	if s["smtp_password"] != "****" || s["smtp_password_set"] != true {
+		t.Fatalf("smtp password masking: password=%v set=%v", s["smtp_password"], s["smtp_password_set"])
+	}
+	stored := app.database.GetSettings(db.Settings{})
+	if stored.SMTPPassword != "super-secret-smtp" {
+		t.Fatalf("stored smtp password = %q", stored.SMTPPassword)
+	}
+
+	// Masked value keeps the existing secret.
+	req = authRequest(t, "POST", "/api/settings", `{"smtp_password":"****"}`, sessionID)
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("save masked password: %d %s", w.Code, w.Body.String())
+	}
+	if got := app.database.GetSettings(db.Settings{}).SMTPPassword; got != "super-secret-smtp" {
+		t.Fatalf("masked password overwrote secret: %q", got)
+	}
+
+	// Typed value replaces it; empty string clears it.
+	req = authRequest(t, "POST", "/api/settings", `{"smtp_password":"replacement"}`, sessionID)
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("save new password: %d", w.Code)
+	}
+	if got := app.database.GetSettings(db.Settings{}).SMTPPassword; got != "replacement" {
+		t.Fatalf("replacement password = %q", got)
+	}
+	req = authRequest(t, "POST", "/api/settings", `{"smtp_password":""}`, sessionID)
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("clear password: %d", w.Code)
+	}
+	if got := app.database.GetSettings(db.Settings{}).SMTPPassword; got != "" {
+		t.Fatalf("cleared password = %q", got)
+	}
+	req = authRequest(t, "GET", "/api/settings", "", sessionID)
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	s = map[string]any{}
+	_ = json.Unmarshal(w.Body.Bytes(), &s)
+	if s["smtp_password"] != "" || s["smtp_password_set"] != false {
+		t.Fatalf("cleared password in response: %v %v", s["smtp_password"], s["smtp_password_set"])
+	}
+
+	// Invalid security mode is rejected.
+	req = authRequest(t, "POST", "/api/settings", `{"smtp_security":"bogus"}`, sessionID)
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("invalid smtp_security: expected 400, got %d", w.Code)
+	}
+}
+
+func TestSettingsSMTPEnvFallbacks(t *testing.T) {
+	app, r := setupTest(t)
+	t.Setenv("SMTP_ENABLED", "true")
+	t.Setenv("SMTP_HOST", "env.smtp.example.com")
+	t.Setenv("SMTP_PORT", "2525")
+	t.Setenv("SMTP_SECURITY", "tls")
+	t.Setenv("SMTP_USERNAME", "envuser")
+	t.Setenv("SMTP_PASSWORD", "envpass")
+	t.Setenv("SMTP_FROM_EMAIL", "env@example.com")
+	t.Setenv("SMTP_FROM_NAME", "Env Sender")
+	t.Setenv("PUBLIC_URL", "https://env.example.com")
+
+	sessionID := createTestSession(t, app)
+	req := authRequest(t, "GET", "/api/settings", "", sessionID)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("get settings: %d", w.Code)
+	}
+	var s map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &s)
+	if s["smtp_enabled"] != true || s["smtp_host"] != "env.smtp.example.com" ||
+		s["smtp_port"] != float64(2525) || s["smtp_security"] != "tls" ||
+		s["smtp_username"] != "envuser" || s["smtp_password"] != "****" ||
+		s["smtp_from_email"] != "env@example.com" || s["smtp_from_name"] != "Env Sender" ||
+		s["public_url"] != "https://env.example.com" {
+		t.Fatalf("env fallback settings = %v", s)
+	}
+}
+
+func TestEmailTestEndpoint(t *testing.T) {
+	app, r := setupTest(t)
+	srv := startTestSMTPServer(t)
+	configureTestSMTP(t, app, srv.host, srv.port, "https://synapse.example.com")
+
+	sid, _ := createSessionWithTokenForUser(t, app, "mailuser", "mailuser@example.com", false)
+	// A caller-supplied recipient must be ignored; the email goes to the
+	// authenticated principal's own address.
+	req := authRequest(t, "POST", "/api/email/test", `{"to":"attacker@example.com"}`, sid)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("email test: %d %s", w.Code, w.Body.String())
+	}
+	var resp map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &resp)
+	if resp["status"] != "sent" || resp["to"] != "mailuser@example.com" {
+		t.Fatalf("email test response = %v", resp)
+	}
+	msg := srv.nextMessage(t)
+	if msg.To != "mailuser@example.com" {
+		t.Fatalf("recipient = %q", msg.To)
+	}
+
+	// User without an email gets 400.
+	noEmailSID, _ := createSessionWithTokenForUser(t, app, "noemailuser", "", false)
+	req = authRequest(t, "POST", "/api/email/test", "", noEmailSID)
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("email test without email: expected 400, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// SMTP disabled gets 400.
+	if err := app.database.SaveSettingsMap(map[string]string{"smtp_enabled": "false"}); err != nil {
+		t.Fatal(err)
+	}
+	req = authRequest(t, "POST", "/api/email/test", "", sid)
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("email test disabled: expected 400, got %d: %s", w.Code, w.Body.String())
+	}
+
+	// SMTP delivery failure gets 502.
+	host, port := unusedTestPort(t)
+	configureTestSMTP(t, app, host, port, "https://synapse.example.com")
+	req = authRequest(t, "POST", "/api/email/test", "", sid)
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusBadGateway {
+		t.Fatalf("email test failure: expected 502, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestVerifyEmailPage(t *testing.T) {
+	_, r := setupTest(t)
+	req := httptest.NewRequest("GET", "/verify-email", nil)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("verify email page: %d %s", w.Code, w.Body.String())
+	}
+	if got := w.Header().Get("Cache-Control"); got != "no-cache" {
+		t.Fatalf("Cache-Control = %q, want no-cache", got)
 	}
 }

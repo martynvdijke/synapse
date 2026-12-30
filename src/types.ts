@@ -321,6 +321,16 @@ export interface SettingsResponse {
   fcm_project_id?: string;
   fcm_service_account_json?: string;
   fcm_android_channel_id?: string;
+  smtp_enabled?: boolean;
+  smtp_host?: string;
+  smtp_port?: number;
+  smtp_security?: string;
+  smtp_username?: string;
+  smtp_password?: string;
+  smtp_password_set?: boolean;
+  smtp_from_email?: string;
+  smtp_from_name?: string;
+  public_url?: string;
   [key: string]: unknown;
 }
 
@@ -418,6 +428,7 @@ export interface AdminUser {
   id: number;
   username: string;
   email?: string;
+  email_verified?: boolean;
   is_admin: boolean;
 }
 
@@ -434,15 +445,51 @@ export interface InviteCode {
   authelia_instance_id?: number;
   authelia_groups?: string[];
   status: string;
+  recipient_email?: string;
+  email_sent_at?: string;
+  email_sent?: boolean;
+  email_error?: string;
 }
 
 export interface MeResponse {
   id: number;
   username: string;
   email?: string;
+  email_verified?: boolean;
   is_admin: boolean;
   oidc: boolean;
   groups?: string[];
+}
+
+export interface InviteInfoResponse {
+  valid: boolean;
+  expires_at?: string | null;
+  authelia_instance_id?: number;
+  recipient_email?: string;
+  error?: string;
+}
+
+export interface RegisterResponse {
+  status?: string;
+  user_id?: number;
+  email_verified?: boolean;
+  email_verification_sent?: boolean;
+  email_verification_error?: string;
+  error?: string;
+}
+
+export interface VerifyEmailResponse {
+  status?: string;
+  email?: string;
+  confirmation_email_sent?: boolean;
+  confirmation_email_error?: string;
+  error?: string;
+}
+
+export interface EmailTestResponse {
+  status?: string;
+  to?: string;
+  error?: string;
 }
 
 export interface AutheliaSyncAction {

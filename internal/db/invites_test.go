@@ -21,15 +21,30 @@ func TestAdminUserRoles(t *testing.T) {
 		t.Fatalf("create user: %v", err)
 	}
 	alice, err := database.GetAdminUser("alice")
-	if err != nil || alice == nil || !alice.IsAdmin || alice.Email != "alice@example.com" {
+	if err != nil || alice == nil || !alice.IsAdmin || alice.Email != "alice@example.com" || !alice.EmailVerified {
 		t.Fatalf("alice = %+v, %v", alice, err)
 	}
 	bob, err := database.GetAdminUser("bob")
-	if err != nil || bob == nil || bob.IsAdmin {
+	if err != nil || bob == nil || bob.IsAdmin || !bob.EmailVerified {
 		t.Fatalf("bob = %+v, %v", bob, err)
 	}
+	unverifiedID, err := database.CreateUnverifiedUser("carol", "hash3", "carol@example.com", false)
+	if err != nil {
+		t.Fatalf("create unverified user: %v", err)
+	}
+	carol, err := database.GetAdminUserByID(unverifiedID)
+	if err != nil || carol == nil || carol.EmailVerified {
+		t.Fatalf("carol should start unverified: %+v, %v", carol, err)
+	}
+	if err := database.SetUserEmailVerified(unverifiedID, true); err != nil {
+		t.Fatalf("mark carol verified: %v", err)
+	}
+	carol, _ = database.GetAdminUserByID(unverifiedID)
+	if !carol.EmailVerified {
+		t.Fatalf("carol should be verified: %+v", carol)
+	}
 	users, err := database.ListAdminUsers()
-	if err != nil || len(users) != 2 {
+	if err != nil || len(users) != 3 {
 		t.Fatalf("ListAdminUsers = %v, %v", users, err)
 	}
 	if err := database.UpdateAdminUserRole(userID, true); err != nil {
@@ -62,6 +77,7 @@ func TestInviteCodeLifecycle(t *testing.T) {
 		Note:               "for bob",
 		AutheliaInstanceID: 3,
 		AutheliaGroups:     []string{"users", "media"},
+		RecipientEmail:     "bob@example.com",
 	}
 	id, err := database.CreateInviteCode(inv)
 	if err != nil {
@@ -76,6 +92,17 @@ func TestInviteCodeLifecycle(t *testing.T) {
 	}
 	if got.AutheliaInstanceID != 3 || len(got.AutheliaGroups) != 2 {
 		t.Fatalf("unexpected authelia fields: %+v", got)
+	}
+	if got.RecipientEmail != "bob@example.com" || got.EmailSentAt != nil {
+		t.Fatalf("unexpected email fields: %+v", got)
+	}
+	sentAt := time.Now().UTC().Truncate(time.Second)
+	if err := database.SetInviteCodeEmailSentAt(id, sentAt); err != nil {
+		t.Fatalf("set email sent at: %v", err)
+	}
+	got, _ = database.GetInviteCode("code-1")
+	if got.EmailSentAt == nil || !got.EmailSentAt.Equal(sentAt) {
+		t.Fatalf("email_sent_at = %v, want %v", got.EmailSentAt, sentAt)
 	}
 	if missing, err := database.GetInviteCode("nope"); err != nil || missing != nil {
 		t.Fatalf("missing invite = %+v, %v", missing, err)

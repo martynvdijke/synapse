@@ -256,6 +256,20 @@ body::before {
     box-shadow: 0 0 0 4px rgba(185, 28, 28, .13);
 }
 
+/* Prefilled fields locked to an invite's recipient email */
+.auth-input.form-control[readonly] {
+    color: var(--auth-ink-soft);
+    background-color: #f4efe6;
+    border-color: var(--auth-border);
+    cursor: default;
+}
+
+.auth-input.form-control[readonly]:focus {
+    border-color: var(--auth-border-strong);
+    background-color: #f4efe6;
+    box-shadow: none;
+}
+
 /* Password field + reveal toggle */
 .password-field {
     position: relative;
@@ -396,6 +410,44 @@ body::before {
     color: #ffffff;
     background: var(--auth-danger);
     border-radius: 50%;
+}
+
+/* Success / warning variants for confirmation and verification messages */
+.auth-alert.auth-alert--success.alert {
+    color: #166534;
+    background-color: #f0fdf4;
+    border-color: #bbf7d0;
+}
+
+.auth-alert.auth-alert--success::before {
+    content: "✓";
+    background: #15803d;
+}
+
+.auth-alert.auth-alert--warning.alert {
+    color: #92400e;
+    background-color: #fffbeb;
+    border-color: #fde68a;
+}
+
+.auth-alert.auth-alert--warning::before {
+    content: "!";
+    background: #b45309;
+}
+
+.auth-alert.auth-alert--info.alert {
+    color: #0a5f7e;
+    background-color: #eef8fb;
+    border-color: #cde9f3;
+}
+
+.auth-alert.auth-alert--info::before {
+    content: "i";
+    background: #0b7f86;
+}
+
+.auth-result .auth-submit {
+    margin-top: 16px;
 }
 
 /* Submit button */

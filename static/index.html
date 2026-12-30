@@ -962,6 +962,7 @@
                         <button type="button" class="settings-nav-chip" data-scroll-to="settings-docker">Docker</button>
                         <button type="button" class="settings-nav-chip" data-scroll-to="settings-display">Display &amp; API</button>
                         <button type="button" class="settings-nav-chip" data-scroll-to="settings-notifications">Notifications</button>
+                        <button type="button" class="settings-nav-chip" data-scroll-to="settings-email">Email</button>
                         <button type="button" class="settings-nav-chip" data-scroll-to="settings-push">Push</button>
                         <button type="button" class="settings-nav-chip" data-scroll-to="settings-events">Events</button>
                     </nav>
@@ -1183,27 +1184,34 @@
 
                             <div class="settings-block" id="admin-invites-block">
                                 <h4 class="settings-block-label">Invite Codes</h4>
-                                <div class="form-text mb-2">Single-use registration links. Leave <em>Expires at</em> blank for an invite that never expires. Invited users are created as non-admin local accounts; choose an Authelia instance to also provision them there.</div>
-                                <div class="row g-2 align-items-end">
-                                    <div class="col-md-3">
+                                <div class="form-text mb-2">Single-use registration links. Leave <em>Expires at</em> blank for an invite that never expires. Add a recipient email to send the invite automatically — the invitee will need to register with that same address. Invited users are created as non-admin local accounts; choose an Authelia instance to also provision them there.</div>
+                                <div class="row g-2 align-items-end mb-2">
+                                    <div class="col-md-4">
                                         <label class="form-label small" for="invite-note">Note (optional)</label>
                                         <input class="form-control form-control-sm" id="invite-note" placeholder="For whom / reason">
                                     </div>
-                                    <div class="col-md-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label small" for="invite-email">Recipient email (optional)</label>
+                                        <input class="form-control form-control-sm" type="email" id="invite-email" placeholder="invitee@example.com" autocomplete="off">
+                                        <div class="form-text">If set, the invite link is emailed immediately.</div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small" for="invite-expires-at">Expires at</label>
+                                        <input class="form-control form-control-sm" type="datetime-local" id="invite-expires-at">
+                                    </div>
+                                </div>
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-md-4">
                                         <label class="form-label small" for="invite-authelia-instance">Authelia instance</label>
                                         <select class="form-select form-select-sm" id="invite-authelia-instance">
                                             <option value="0">None (local Synapse account only)</option>
                                         </select>
                                     </div>
-                                    <div class="col-md-2">
+                                    <div class="col-md-4">
                                         <label class="form-label small" for="invite-groups">Authelia groups</label>
                                         <input class="form-control form-control-sm" id="invite-groups" placeholder="users">
                                     </div>
-                                    <div class="col-md-2">
-                                        <label class="form-label small" for="invite-expires-at">Expires at</label>
-                                        <input class="form-control form-control-sm" type="datetime-local" id="invite-expires-at">
-                                    </div>
-                                    <div class="col-md-2 d-flex justify-content-end">
+                                    <div class="col-md-4 d-flex justify-content-md-end">
                                         <button type="button" class="btn btn-primary btn-sm" id="btn-admin-invite-create">Generate Invite</button>
                                     </div>
                                 </div>
@@ -1319,6 +1327,67 @@
                             <div class="notify-missing-box">
                                 <div class="form-label">Currently missing from Uptime Kuma</div>
                                 <div id="notify-missing-list" class="small text-muted">Save settings and click "Preview missing items" to see uncovered services and proxy hosts.</div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="panel settings-card" id="settings-email" aria-labelledby="settings-email-title">
+                        <div class="panel-head">
+                            <div class="panel-heading">
+                                <h3 class="panel-title" id="settings-email-title">Email / SMTP</h3>
+                                <p class="panel-sub">Send invite links, email verification and confirmation messages through your own SMTP server.</p>
+                            </div>
+                        </div>
+                        <div class="settings-stack">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="s-smtp-enabled">
+                                <label class="form-check-label" for="s-smtp-enabled">Enable email delivery</label>
+                            </div>
+
+                            <div class="form-grid">
+                                <div class="form-field">
+                                    <label class="form-label" for="s-smtp-host">SMTP host</label>
+                                    <input class="form-control form-control-sm" id="s-smtp-host" placeholder="smtp.gmail.com" autocomplete="off">
+                                </div>
+                                <div class="form-field">
+                                    <label class="form-label" for="s-smtp-port">SMTP port</label>
+                                    <input class="form-control form-control-sm" type="number" id="s-smtp-port" min="1" max="65535" value="587" placeholder="587">
+                                </div>
+                                <div class="form-field">
+                                    <label class="form-label" for="s-smtp-security">Security</label>
+                                    <select class="form-select form-select-sm" id="s-smtp-security">
+                                        <option value="starttls">STARTTLS</option>
+                                        <option value="tls">TLS</option>
+                                        <option value="none">None</option>
+                                    </select>
+                                </div>
+                                <div class="form-field">
+                                    <label class="form-label" for="s-smtp-username">Username</label>
+                                    <input class="form-control form-control-sm" id="s-smtp-username" placeholder="you@example.com" autocomplete="off">
+                                </div>
+                                <div class="form-field">
+                                    <label class="form-label" for="s-smtp-password">Password / App password</label>
+                                    <input class="form-control form-control-sm" type="password" id="s-smtp-password" placeholder="Leave blank to keep current" autocomplete="new-password">
+                                    <div class="form-text" id="s-smtp-password-hint">No SMTP password is stored yet.</div>
+                                </div>
+                                <div class="form-field">
+                                    <label class="form-label" for="s-smtp-from-email">From email</label>
+                                    <input class="form-control form-control-sm" type="email" id="s-smtp-from-email" placeholder="synapse@example.com" autocomplete="off">
+                                </div>
+                                <div class="form-field">
+                                    <label class="form-label" for="s-smtp-from-name">From name</label>
+                                    <input class="form-control form-control-sm" id="s-smtp-from-name" placeholder="Synapse" autocomplete="off">
+                                </div>
+                                <div class="form-field">
+                                    <label class="form-label" for="s-smtp-public-url">Public URL</label>
+                                    <input class="form-control form-control-sm" type="url" id="s-smtp-public-url" placeholder="https://synapse.vandijke.xyz" autocomplete="off">
+                                    <div class="form-text">Base address used to build links in invite and verification emails.</div>
+                                </div>
+                            </div>
+
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <button type="button" class="btn btn-outline-info btn-sm" id="btn-smtp-test">Send test email</button>
+                                <span class="form-text mb-0">Sends a test message to your account email address using the settings above.</span>
                             </div>
                         </div>
                     </section>

@@ -71,9 +71,15 @@ function renderUsers(users: AdminUser[]): void {
     users.forEach(function(u) {
         var role = u.is_admin ? '<span class="badge bg-danger">Admin</span>' : '<span class="badge bg-secondary">User</span>';
         var self = u.id === currentUserID;
+        var emailCell = u.email ? esc(u.email) : '—';
+        if (u.email) {
+            emailCell += u.email_verified
+                ? ' <span class="badge bg-success ms-1">Verified</span>'
+                : ' <span class="badge bg-warning ms-1">Unverified</span>';
+        }
         html += '<tr>'
             + '<td><code>' + esc(u.username) + '</code>' + (self ? ' <span class="text-muted">(you)</span>' : '') + '</td>'
-            + '<td class="text-muted small">' + (u.email ? esc(u.email) : '—') + '</td>'
+            + '<td class="text-muted small">' + emailCell + '</td>'
             + '<td>' + role + '</td>'
             + '<td class="text-end">'
             + (self ? '<span class="text-muted small">—</span>'
@@ -93,18 +99,33 @@ function renderInvites(invites: InviteCode[]): void {
         return;
     }
     var html = '<div class="table-responsive"><table class="table table-sm align-middle mb-0">'
-        + '<thead class="table-light"><tr><th>Code</th><th>Note</th><th>Status</th><th>Expires</th><th class="text-end">Action</th></tr></thead><tbody>';
+        + '<thead class="table-light"><tr><th>Code</th><th>Note</th><th>Recipient email</th><th>Status</th><th>Expires</th><th class="text-end">Action</th></tr></thead><tbody>';
     invitesCache.forEach(function(inv) {
         var badge = inv.status === 'active' ? 'bg-success'
             : inv.status === 'used' ? 'bg-primary'
             : inv.status === 'revoked' ? 'bg-danger' : 'bg-secondary';
-        var actions = '<button type="button" class="btn btn-outline-secondary btn-sm me-1" data-admin-action="copy-invite" data-id="' + inv.id + '">Copy link</button>';
+        var emailCell = '<span class="text-muted">—</span>';
+        if (inv.recipient_email) {
+            var sent = !!inv.email_sent_at;
+            emailCell = '<div class="small">' + esc(inv.recipient_email) + '</div>'
+                + '<div class="mt-1"><span class="badge ' + (sent ? 'bg-success' : 'bg-warning') + '"'
+                + (sent && inv.email_sent_at ? ' title="Sent ' + esc(formatDate(inv.email_sent_at)) + '"' : '')
+                + '>' + (sent ? 'Sent' : 'Not sent') + '</span></div>';
+        }
+        var actions = '<div class="d-inline-flex flex-wrap gap-1 justify-content-end">';
+        if (inv.status === 'active' && inv.recipient_email) {
+            actions += '<button type="button" class="btn btn-outline-primary btn-sm" data-admin-action="send-invite-email" data-id="' + inv.id + '">'
+                + (inv.email_sent_at ? 'Resend email' : 'Send email') + '</button>';
+        }
+        actions += '<button type="button" class="btn btn-outline-secondary btn-sm" data-admin-action="copy-invite" data-id="' + inv.id + '">Copy link</button>';
         if (inv.status === 'active') {
             actions += '<button type="button" class="btn btn-outline-danger btn-sm" data-admin-action="revoke-invite" data-id="' + inv.id + '">Revoke</button>';
         }
+        actions += '</div>';
         html += '<tr>'
             + '<td><code class="small">' + esc(inv.code) + '</code></td>'
             + '<td class="small">' + (inv.note ? esc(inv.note) : '<span class="text-muted">—</span>') + '</td>'
+            + '<td class="small">' + emailCell + '</td>'
             + '<td><span class="badge ' + badge + '">' + esc(inv.status) + '</span></td>'
             + '<td class="small">' + (inv.expires_at ? esc(formatDate(inv.expires_at)) : '<span class="text-muted">Never</span>') + '</td>'
             + '<td class="text-end">' + actions + '</td>'
@@ -119,12 +140,25 @@ function showCreatedInvite(inv: InviteCode): void {
     var box = document.getElementById('invite-created');
     if (!box) return;
     var link = inviteLink(inv.code);
+    var failed = !!inv.recipient_email && !inv.email_sent;
+    box.classList.remove('alert-success', 'alert-warning', 'd-none');
+    box.classList.add(failed ? 'alert-warning' : 'alert-success');
+    var emailStatus = '';
+    if (inv.recipient_email) {
+        if (inv.email_sent) {
+            emailStatus = '<div class="small mt-1">Invite email sent to <strong>' + esc(inv.recipient_email) + '</strong>.</div>';
+        } else {
+            emailStatus = '<div class="small mt-1">Invite created, but the email to <strong>' + esc(inv.recipient_email) + '</strong> could not be sent'
+                + (inv.email_error ? ': ' + esc(inv.email_error) : '')
+                + '. Copy the link below or use <em>Send email</em> in the list to try again.</div>';
+        }
+    }
     box.innerHTML = '<div class="d-flex flex-wrap align-items-center gap-2">'
         + '<span><strong>Invite created</strong>' + (inv.expires_at ? ' · expires ' + esc(formatDate(inv.expires_at)) : ' · never expires') + '</span>'
         + '<code class="user-select-all">' + esc(inv.code) + '</code>'
         + '<input class="form-control form-control-sm flex-grow-1" style="min-width:220px" readonly value="' + esc(link) + '" aria-label="Invite registration link">'
         + '<button type="button" class="btn btn-outline-secondary btn-sm" id="btn-copy-created-invite">Copy link</button>'
-        + '</div>';
+        + '</div>' + emailStatus;
     box.classList.remove('d-none');
     var btn = document.getElementById('btn-copy-created-invite');
     if (btn) {
@@ -239,11 +273,13 @@ function createInvite(): void {
     }
     var btn = document.getElementById('btn-admin-invite-create') as HTMLButtonElement | null;
     if (btn) btn.disabled = true;
+    var email = inputValue('invite-email');
     apiFetch('/api/invites', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             note: inputValue('invite-note'),
+            email: email || undefined,
             expires_at: expiresAt,
             authelia_instance_id: instanceSelectValue('invite-authelia-instance'),
             authelia_groups: splitGroups(inputValue('invite-groups')),
@@ -254,7 +290,7 @@ function createInvite(): void {
             if (inv.error) { toast(inv.error, 'error'); return; }
             toast('Invite created', 'success');
             showCreatedInvite(inv);
-            ['invite-note', 'invite-groups', 'invite-expires-at'].forEach(function(id) {
+            ['invite-note', 'invite-email', 'invite-groups', 'invite-expires-at'].forEach(function(id) {
                 var el = document.getElementById(id) as HTMLInputElement | null;
                 if (el) el.value = '';
             });
@@ -292,6 +328,28 @@ function revokeInvite(id: number): void {
     });
 }
 
+function sendInviteEmail(id: number, btn?: HTMLButtonElement | null): void {
+    if (btn) btn.disabled = true;
+    apiFetch('/api/invites/' + id + '/send-email', { method: 'POST' })
+        .then(function(r) {
+            return r.json().then(function(d) { return { ok: r.ok, d: d as InviteCode & { error?: string } }; });
+        })
+        .then(function(res) {
+            if (!res.ok || (res.d && res.d.error)) {
+                toast((res.d && res.d.error) || 'Could not send invite email', 'error');
+                return;
+            }
+            var to = res.d && res.d.recipient_email ? ' to ' + res.d.recipient_email : '';
+            toast('Invite email sent' + to, 'success');
+            loadInvites();
+        })
+        .catch(function(err: unknown) {
+            if (err instanceof Error && err.message === 'not authenticated') return;
+            toast('Failed to send invite email', 'error');
+        })
+        .finally(function() { if (btn) btn.disabled = false; });
+}
+
 export function initAdminSettings(): void {
     if (initialized) return;
     initialized = true;
@@ -319,6 +377,8 @@ export function initAdminSettings(): void {
             } else if (target.dataset.adminAction === 'copy-invite') {
                 var inv = invitesCache.filter(function(i) { return i.id === id; })[0];
                 if (inv) copyText(inviteLink(inv.code)).then(function() { toast('Invite link copied', 'success'); });
+            } else if (target.dataset.adminAction === 'send-invite-email') {
+                sendInviteEmail(id, target as HTMLButtonElement);
             }
         });
     }

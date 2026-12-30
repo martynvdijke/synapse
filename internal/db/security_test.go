@@ -47,7 +47,7 @@ func TestSecretSettingsEncryptedAtRest(t *testing.T) {
 func TestAllKnownSecretSettingsEncrypted(t *testing.T) {
 	db := setupTestDB(t)
 
-	for _, settingKey := range []string{"npm_pass", "kuma_pass", "trmnl_api_token", "gotify_token", "notify_channels"} {
+	for _, settingKey := range []string{"npm_pass", "kuma_pass", "trmnl_api_token", "gotify_token", "notify_channels", "smtp_password"} {
 		if err := db.SaveSettingsMap(map[string]string{settingKey: "value-for-" + settingKey}); err != nil {
 			t.Fatalf("save %s: %v", settingKey, err)
 		}
@@ -241,5 +241,53 @@ func TestExpiredSessionRejectedAndDeleted(t *testing.T) {
 	}
 	if count != 0 {
 		t.Fatalf("expected expired sessions removed, found %d (cleanup removed %d)", count, n)
+	}
+}
+
+func TestSMTPSettingsPersistAndEncryptPassword(t *testing.T) {
+	database := setupTestDB(t)
+
+	// Defaults apply when nothing has been stored.
+	defaults := database.GetSettings(Settings{SMTPPort: 587, SMTPSecurity: "starttls"})
+	if defaults.SMTPEnabled || defaults.SMTPPort != 587 || defaults.SMTPSecurity != "starttls" {
+		t.Fatalf("defaults = %+v", defaults)
+	}
+
+	settings := Settings{
+		SMTPEnabled:   true,
+		SMTPHost:      "smtp.example.com",
+		SMTPPort:      465,
+		SMTPSecurity:  "tls",
+		SMTPUsername:  "mailer",
+		SMTPPassword:  "smtp-secret-value",
+		SMTPFromEmail: "noreply@example.com",
+		SMTPFromName:  "Synapse",
+		PublicURL:     "https://synapse.example.com",
+	}
+	if err := database.SaveSettings(settings); err != nil {
+		t.Fatalf("save settings: %v", err)
+	}
+	raw := rawSetting(t, database, "smtp_password")
+	if raw == settings.SMTPPassword || strings.Contains(raw, settings.SMTPPassword) {
+		t.Fatalf("smtp_password stored in plaintext: %q", raw)
+	}
+	if !secrets.IsEncrypted(raw) {
+		t.Fatalf("smtp_password missing encryption prefix: %q", raw)
+	}
+
+	loaded := database.GetSettings(Settings{})
+	if loaded.SMTPEnabled != true || loaded.SMTPHost != "smtp.example.com" || loaded.SMTPPort != 465 ||
+		loaded.SMTPSecurity != "tls" || loaded.SMTPUsername != "mailer" ||
+		loaded.SMTPPassword != "smtp-secret-value" || loaded.SMTPFromEmail != "noreply@example.com" ||
+		loaded.SMTPFromName != "Synapse" || loaded.PublicURL != "https://synapse.example.com" {
+		t.Fatalf("loaded settings = %+v", loaded)
+	}
+
+	// Clearing the password stores an empty value and reads back empty.
+	if err := database.SaveSettingsMap(map[string]string{"smtp_password": ""}); err != nil {
+		t.Fatalf("clear password: %v", err)
+	}
+	if got := database.GetSettings(Settings{}).SMTPPassword; got != "" {
+		t.Fatalf("cleared password = %q", got)
 	}
 }

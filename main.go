@@ -438,6 +438,15 @@ func (app *App) settings() db.Settings {
 		FCMProjectID:              getEnv("FCM_PROJECT_ID", ""),
 		FCMServiceAccountJSON:     getEnv("FCM_SERVICE_ACCOUNT_JSON", ""),
 		FCMAndroidChannelID:       getEnv("FCM_ANDROID_CHANNEL_ID", "synapse_general"),
+		SMTPEnabled:               getEnv("SMTP_ENABLED", "") == "true",
+		SMTPHost:                  getEnv("SMTP_HOST", ""),
+		SMTPPort:                  getEnvInt("SMTP_PORT", 587),
+		SMTPSecurity:              getEnv("SMTP_SECURITY", "starttls"),
+		SMTPUsername:              getEnv("SMTP_USERNAME", ""),
+		SMTPPassword:              getEnv("SMTP_PASSWORD", ""),
+		SMTPFromEmail:             getEnv("SMTP_FROM_EMAIL", ""),
+		SMTPFromName:              getEnv("SMTP_FROM_NAME", ""),
+		PublicURL:                 getEnv("PUBLIC_URL", ""),
 	})
 }
 
@@ -647,6 +656,7 @@ func main() {
 		c.HTML(http.StatusOK, "login.html", nil)
 	})
 	r.GET("/register", app.RegisterPage)
+	r.GET("/verify-email", app.VerifyEmailPage)
 	r.GET("/static/*filepath", func(c *gin.Context) {
 		c.File("static/" + c.Param("filepath"))
 	})
@@ -663,6 +673,7 @@ func main() {
 	r.POST("/api/login", app.HandleLogin)
 	r.GET("/api/auth/invites/:code", app.GetInviteInfo)
 	r.POST("/api/auth/register", app.RegisterWithInvite)
+	r.POST("/api/auth/verify-email", app.VerifyEmail)
 	app.registerOIDCRoutes(r)
 
 	// Read-only MCP server (Streamable HTTP, JSON-RPC 2.0). Bearer-token
@@ -686,6 +697,7 @@ func main() {
 		// create the first token — and is owner-scoped to the session user.
 		api.POST("/logout", app.HandleLogout)
 		api.GET("/auth/me", app.HandleMe)
+		api.POST("/auth/verify-email/resend", app.ResendVerificationEmail)
 		api.GET("/settings", app.GetSettings)
 		api.GET("/status", app.Status)
 		api.GET("/sync/progress", app.ProgressSSE)
@@ -776,6 +788,8 @@ func main() {
 			mut.DELETE("/users/:id", app.requireAdmin, app.DeleteAdminUser)
 			mut.POST("/invites", app.requireAdmin, app.CreateInvite)
 			mut.POST("/invites/:id/revoke", app.requireAdmin, app.RevokeInvite)
+			mut.POST("/invites/:id/send-email", app.requireAdmin, app.SendInviteEmail)
+			mut.POST("/email/test", app.SendTestEmail)
 			mut.POST("/authelia-instances", app.CreateAutheliaInstance)
 			mut.PUT("/authelia-instances/:id", app.UpdateAutheliaInstance)
 			mut.DELETE("/authelia-instances/:id", app.DeleteAutheliaInstance)
@@ -1422,6 +1436,16 @@ func (app *App) GetSettings(c *gin.Context) {
 		"fcm_service_account_json":       mask(s.FCMServiceAccountJSON),
 		"fcm_service_account_json_set":   s.FCMServiceAccountJSON != "",
 		"fcm_android_channel_id":         s.FCMAndroidChannelID,
+		"smtp_enabled":                   s.SMTPEnabled,
+		"smtp_host":                      s.SMTPHost,
+		"smtp_port":                      s.SMTPPort,
+		"smtp_security":                  s.SMTPSecurity,
+		"smtp_username":                  s.SMTPUsername,
+		"smtp_password":                  mask(s.SMTPPassword),
+		"smtp_password_set":              s.SMTPPassword != "",
+		"smtp_from_email":                s.SMTPFromEmail,
+		"smtp_from_name":                 s.SMTPFromName,
+		"public_url":                     s.PublicURL,
 	})
 }
 
@@ -1738,6 +1762,72 @@ func (app *App) SaveSettings(c *gin.Context) {
 			val = "synapse_general"
 		}
 		pairs["fcm_android_channel_id"] = val
+	}
+
+	// Email / SMTP delivery settings.
+	if v, ok := raw["smtp_enabled"]; ok {
+		var val bool
+		json.Unmarshal(v, &val)
+		pairs["smtp_enabled"] = strconv.FormatBool(val)
+	}
+	if v, ok := raw["smtp_host"]; ok {
+		var val string
+		json.Unmarshal(v, &val)
+		pairs["smtp_host"] = strings.TrimSpace(val)
+	}
+	if v, ok := raw["smtp_port"]; ok {
+		var val int
+		json.Unmarshal(v, &val)
+		if val < 1 {
+			val = 587
+		}
+		if val > 65535 {
+			val = 65535
+		}
+		pairs["smtp_port"] = strconv.Itoa(val)
+	}
+	if v, ok := raw["smtp_security"]; ok {
+		var val string
+		json.Unmarshal(v, &val)
+		val = strings.ToLower(strings.TrimSpace(val))
+		if val == "" {
+			val = "starttls"
+		}
+		switch val {
+		case "starttls", "tls", "none":
+		default:
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid smtp_security (use starttls, tls, or none)"})
+			return
+		}
+		pairs["smtp_security"] = val
+	}
+	if v, ok := raw["smtp_username"]; ok {
+		var val string
+		json.Unmarshal(v, &val)
+		pairs["smtp_username"] = strings.TrimSpace(val)
+	}
+	if v, ok := raw["smtp_password"]; ok {
+		var val string
+		json.Unmarshal(v, &val)
+		// "****" keeps the stored secret; an explicit empty string clears it.
+		if val != "****" {
+			pairs["smtp_password"] = val
+		}
+	}
+	if v, ok := raw["smtp_from_email"]; ok {
+		var val string
+		json.Unmarshal(v, &val)
+		pairs["smtp_from_email"] = strings.TrimSpace(val)
+	}
+	if v, ok := raw["smtp_from_name"]; ok {
+		var val string
+		json.Unmarshal(v, &val)
+		pairs["smtp_from_name"] = strings.TrimSpace(val)
+	}
+	if v, ok := raw["public_url"]; ok {
+		var val string
+		json.Unmarshal(v, &val)
+		pairs["public_url"] = strings.TrimSpace(val)
 	}
 
 	if err := app.database.SaveSettingsMap(pairs); err != nil {

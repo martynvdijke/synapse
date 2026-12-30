@@ -50,6 +50,16 @@ export const MOCK_SETTINGS = {
   authelia_sync_enabled: true, authelia_default_policy: 'one_factor', authelia_sync_overrides: '{"admin.example.com":"bypass"}',
   eink_enabled: false,
   notify_enabled: true, notify_interval_minutes: 30, gotify_url: 'http://gotify:8080', gotify_token: '****', gotify_priority: 5,
+  smtp_enabled: true,
+  smtp_host: 'smtp.example.com',
+  smtp_port: 587,
+  smtp_security: 'starttls',
+  smtp_username: 'synapse@example.com',
+  smtp_password: '****',
+  smtp_password_set: true,
+  smtp_from_email: 'synapse@example.com',
+  smtp_from_name: 'Synapse',
+  public_url: 'https://synapse.example.com',
 };
 
 export const MOCK_NOTIFY_MISSING = {
@@ -129,14 +139,26 @@ export async function setupBaseMocks(page: Page) {
     await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream' }, body: 'data: {}\n\n' });
   });
   await page.route('**/api/auth/me', async (route) => {
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 1, username: 'admin', email: 'admin@example.com', is_admin: true, oidc: false }) });
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 1, username: 'admin', email: 'admin@example.com', email_verified: true, is_admin: true, oidc: false }) });
+  });
+  await page.route('**/api/auth/invites/*', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ valid: true, expires_at: null }) });
+  });
+  await page.route('**/api/auth/register', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok', user_id: 9, email_verified: false, email_verification_sent: true }) });
+  });
+  await page.route('**/api/auth/verify-email', async (route) => {
+    await route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: 'Invalid or expired verification token' }) });
   });
   await page.route('**/api/users', async (route) => {
     if (route.request().method() === 'POST') {
       const body = JSON.parse(route.request().postData() || '{}');
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: { id: 9, username: body.username || 'user', email: body.email || '', is_admin: !!body.is_admin }, authelia_provisioned: false }) });
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ user: { id: 9, username: body.username || 'user', email: body.email || '', email_verified: true, is_admin: !!body.is_admin }, authelia_provisioned: false }) });
     } else {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 1, username: 'admin', email: 'admin@example.com', is_admin: true }]) });
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
+        { id: 1, username: 'admin', email: 'admin@example.com', email_verified: true, is_admin: true },
+        { id: 2, username: 'invitee', email: 'invitee@example.com', email_verified: false, is_admin: false },
+      ]) });
     }
   });
   await page.route('**/api/users/*', async (route) => {
@@ -144,13 +166,30 @@ export async function setupBaseMocks(page: Page) {
   });
   await page.route('**/api/invites', async (route) => {
     if (route.request().method() === 'POST') {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 1, code: 'testinvitecode', note: '', created_at: new Date().toISOString(), status: 'active' }) });
+      const body = JSON.parse(route.request().postData() || '{}');
+      const now = new Date().toISOString();
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        id: 1, code: 'testinvitecode', note: body.note || '', created_at: now, status: 'active',
+        recipient_email: body.email || undefined,
+        email_sent: !!body.email,
+        email_sent_at: body.email ? now : undefined,
+      }) });
     } else {
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 1, code: 'testinvitecode', note: 'Test invite', created_at: new Date().toISOString(), status: 'active' }]) });
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
+        { id: 1, code: 'testinvitecode', note: 'Test invite', created_at: new Date().toISOString(), status: 'active', recipient_email: 'invitee@example.com', email_sent_at: null },
+      ]) });
     }
   });
   await page.route('**/api/invites/*/revoke', async (route) => {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'revoked' }) });
+  });
+  await page.route('**/api/invites/*/send-email', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      id: 1, code: 'testinvitecode', recipient_email: 'invitee@example.com', email_sent: true, email_sent_at: new Date().toISOString(), status: 'active',
+    }) });
+  });
+  await page.route('**/api/email/test', async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'sent', to: 'admin@example.com' }) });
   });
   await page.route('**/api/authelia/whitelist', async (route) => {
     if (route.request().method() === 'POST') {

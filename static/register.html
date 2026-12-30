@@ -44,7 +44,7 @@
             </div>
 
             <div id="error" class="alert alert-danger auth-alert d-none" role="alert" aria-live="assertive"></div>
-            <div id="notice" class="alert alert-info auth-alert d-none" role="status"></div>
+            <div id="notice" class="alert alert-info auth-alert auth-alert--info d-none" role="status"></div>
 
             <form id="register-form">
                 <div class="field" id="code-field">
@@ -56,8 +56,9 @@
                     <input type="text" class="form-control auth-input" id="username" name="username" required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Choose a username">
                 </div>
                 <div class="field">
-                    <label for="email" class="form-label">Email <span class="text-muted fw-normal">(optional)</span></label>
-                    <input type="email" class="form-control auth-input" id="email" name="email" autocomplete="email" placeholder="you@example.com">
+                    <label for="email" class="form-label">Email</label>
+                    <input type="email" class="form-control auth-input" id="email" name="email" required autocomplete="email" placeholder="you@example.com">
+                    <p class="form-hint d-none" id="email-hint"></p>
                 </div>
                 <div class="field">
                     <label for="password" class="form-label">Password</label>
@@ -74,7 +75,16 @@
                 </button>
             </form>
 
-            <p class="auth-footnote" style="margin-top:1rem">
+            <div id="result" class="auth-result d-none" role="status" aria-live="polite" tabindex="-1">
+                <div id="result-alert" class="alert auth-alert auth-alert--success"></div>
+                <p id="result-detail" class="form-hint d-none"></p>
+                <a href="/" class="btn btn-primary auth-submit w-100">Continue to dashboard</a>
+                <p class="auth-footnote" style="margin-top:1rem">
+                    <a href="/login">Go to sign in</a>
+                </p>
+            </div>
+
+            <p class="auth-footnote" id="back-login" style="margin-top:1rem">
                 <a href="/login">Back to sign in</a>
             </p>
         </main>
@@ -91,9 +101,18 @@
             var passwordEl = document.getElementById('password');
             var confirmEl = document.getElementById('confirm_password');
             var confirmFeedback = document.getElementById('confirm-feedback');
+            var emailEl = document.getElementById('email');
+            var emailHint = document.getElementById('email-hint');
+            var headingEl = document.getElementById('auth-title');
+            var subtitleEl = document.getElementById('invite-subtitle');
+            var resultDiv = document.getElementById('result');
+            var resultAlert = document.getElementById('result-alert');
+            var resultDetail = document.getElementById('result-detail');
+            var backLogin = document.getElementById('back-login');
             var submitBtn = form.querySelector('button[type="submit"]');
             var submitLabel = submitBtn.querySelector('.btn-label');
             var idleLabel = submitLabel ? submitLabel.textContent : 'Create account';
+            var lockedEmail = '';
 
             var params = new URLSearchParams(window.location.search);
             var initialCode = (params.get('code') || '').trim();
@@ -129,11 +148,31 @@
             passwordEl.addEventListener('input', syncConfirm);
             confirmEl.addEventListener('input', syncConfirm);
 
+            function setLockedEmail(value) {
+                var email = (value || '').trim();
+                if (email) {
+                    lockedEmail = email;
+                    emailEl.value = email;
+                    emailEl.readOnly = true;
+                    emailEl.setAttribute('aria-describedby', 'email-hint');
+                    emailHint.textContent = 'This invite is linked to ' + email + '. Sign up with this address.';
+                    emailHint.classList.remove('d-none');
+                } else {
+                    if (lockedEmail && emailEl.value === lockedEmail) emailEl.value = '';
+                    lockedEmail = '';
+                    emailEl.readOnly = false;
+                    emailEl.removeAttribute('aria-describedby');
+                    emailHint.classList.add('d-none');
+                    emailHint.textContent = '';
+                }
+            }
+
             function validateCode(code) {
                 return fetch('/api/auth/invites/' + encodeURIComponent(code))
                     .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
                     .then(function (res) {
                         if (!res.ok || !res.data.valid) {
+                            setLockedEmail('');
                             showError((res.data && res.data.error) || 'This invite code is not valid.');
                             if (codeEl.value.trim()) {
                                 codeField.classList.remove('d-none');
@@ -141,12 +180,40 @@
                             }
                             return;
                         }
+                        setLockedEmail(res.data.recipient_email || '');
                         var expires = res.data.expires_at
                             ? 'This invite expires ' + new Date(res.data.expires_at).toLocaleString() + '.'
                             : 'This invite code never expires.';
                         showNotice(expires + (res.data.authelia_instance_id ? ' Your account will also be created in Authelia.' : ''));
                     })
                     .catch(function () { showError('Could not validate the invite code.'); });
+            }
+
+            function showRegistrationResult(data, email) {
+                var sent = !!data.email_verification_sent;
+                form.classList.add('d-none');
+                noticeDiv.classList.add('d-none');
+                noticeDiv.textContent = '';
+                if (backLogin) backLogin.classList.add('d-none');
+                resultDiv.classList.remove('d-none');
+                if (headingEl) headingEl.textContent = 'Account created';
+                if (subtitleEl) {
+                    subtitleEl.textContent = sent
+                        ? 'Check your inbox to verify your email address.'
+                        : 'Your account is ready, but the verification email could not be sent.';
+                }
+                resultAlert.className = 'alert auth-alert ' + (sent ? 'auth-alert--success' : 'auth-alert--warning');
+                if (sent) {
+                    resultAlert.textContent = 'Account created. We sent a verification link to ' + email + '. Open that email to confirm your address.';
+                    resultDetail.textContent = 'You can continue to the dashboard right away and verify your email whenever you are ready.';
+                } else {
+                    resultAlert.textContent = 'Account created, but we could not send the verification email'
+                        + (data.email_verification_error ? ': ' + data.email_verification_error : '.');
+                    resultDetail.textContent = 'You can still sign in and use your account. Let an administrator know if you need the email verified.';
+                }
+                resultDetail.classList.remove('d-none');
+                setLoading(false);
+                try { resultDiv.focus({ preventScroll: true }); } catch (_) {}
             }
 
             if (initialCode) validateCode(initialCode);
@@ -160,8 +227,10 @@
                 clearError();
                 syncConfirm();
                 var code = codeEl.value.trim();
+                var email = emailEl.value.trim();
                 var password = passwordEl.value;
                 if (!code) { showError('Invite code is required.'); return; }
+                if (!email) { showError('Email is required.'); return; }
                 if (password !== confirmEl.value) { showError('Passwords do not match.'); return; }
                 setLoading(true);
                 fetch('/api/auth/register', {
@@ -170,14 +239,14 @@
                     body: JSON.stringify({
                         code: code,
                         username: document.getElementById('username').value.trim(),
-                        email: document.getElementById('email').value.trim(),
+                        email: email,
                         password: password
                     })
                 }).then(function (r) {
                     return r.json().then(function (d) { return { ok: r.ok, data: d }; });
                 }).then(function (res) {
-                    if (res.ok) {
-                        window.location.href = '/';
+                    if (res.ok && !(res.data && res.data.error)) {
+                        showRegistrationResult(res.data || {}, email);
                         return;
                     }
                     showError((res.data && res.data.error) || 'Could not create account.');

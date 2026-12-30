@@ -227,11 +227,17 @@ func (app *App) resolveAutheliaConfigPath(instanceID int64) (int64, string, erro
 
 type inviteResponse struct {
 	db.InviteCode
-	Status string `json:"status"`
+	Status     string `json:"status"`
+	EmailSent  bool   `json:"email_sent"`
+	EmailError string `json:"email_error,omitempty"`
 }
 
 func toInviteResponse(inv db.InviteCode, now time.Time) inviteResponse {
-	return inviteResponse{InviteCode: inv, Status: inviteStatus(&inv, now)}
+	return inviteResponse{
+		InviteCode: inv,
+		Status:     inviteStatus(&inv, now),
+		EmailSent:  inv.EmailSentAt != nil,
+	}
 }
 
 // HandleMe reports the authenticated principal and whether it is an admin.
@@ -245,16 +251,18 @@ func (app *App) HandleMe(c *gin.Context) {
 			uid, _ = v.(int64)
 		}
 	}
-	resp := gin.H{"id": uid, "is_admin": app.isAdminRequest(c), "oidc": false, "username": "", "email": ""}
+	resp := gin.H{"id": uid, "is_admin": app.isAdminRequest(c), "oidc": false, "username": "", "email": "", "email_verified": false}
 	if u, err := app.database.GetAdminUserByID(uid); err == nil && u != nil {
 		resp["username"] = u.Username
 		resp["email"] = u.Email
+		resp["email_verified"] = u.EmailVerified
 	}
 	if sid, err := c.Cookie("session"); err == nil && sid != "" {
 		if s, err := app.database.GetSession(sid); err == nil && s != nil {
 			resp["oidc"] = s.OIDC
 			if s.OIDC {
 				resp["email"] = s.Email
+				resp["email_verified"] = true
 				resp["groups"] = s.Groups
 				if resp["username"] == "" {
 					resp["username"] = s.Email
@@ -447,11 +455,17 @@ func (app *App) CreateInvite(c *gin.Context) {
 		Note               string   `json:"note"`
 		ExpiresAt          string   `json:"expires_at"`
 		Duration           string   `json:"duration"`
+		Email              string   `json:"email"`
 		AutheliaInstanceID *int64   `json:"authelia_instance_id"`
 		AutheliaGroups     []string `json:"authelia_groups"`
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid request"})
+		return
+	}
+	recipientEmail := normalizeEmail(input.Email)
+	if recipientEmail != "" && !isValidEmail(recipientEmail) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid email address"})
 		return
 	}
 	expiresAt, err := parseExpiryInput(input.ExpiresAt, input.Duration, time.Now())
@@ -508,6 +522,7 @@ func (app *App) CreateInvite(c *gin.Context) {
 		CreatedAt:          time.Now(),
 		AutheliaInstanceID: autheliaInstanceID,
 		AutheliaGroups:     normalizeAutheliaGroups(input.AutheliaGroups),
+		RecipientEmail:     recipientEmail,
 	}
 	if _, err := app.database.CreateInviteCode(inv); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -518,26 +533,52 @@ func (app *App) CreateInvite(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "invite created but could not be loaded"})
 		return
 	}
+	emailSent := false
+	emailError := ""
+	if stored.RecipientEmail != "" {
+		if sender, serr := app.newMailSender(); serr != nil {
+			emailError = serr.Error()
+		} else if derr := app.deliverInviteEmail(c.Request.Context(), sender, stored, app.publicURL(c)); derr != nil {
+			emailError = derr.Error()
+		} else {
+			now := time.Now()
+			if uerr := app.database.SetInviteCodeEmailSentAt(stored.ID, now); uerr != nil {
+				emailError = "failed to record email delivery: " + uerr.Error()
+			} else {
+				stored.EmailSentAt = &now
+				emailSent = true
+			}
+		}
+	}
 	expiresLabel := ""
 	if stored.ExpiresAt != nil {
 		expiresLabel = stored.ExpiresAt.UTC().Format(time.RFC3339)
 	}
 	actor := app.resolveAuditActor(c)
+	auditMeta := map[string]any{
+		"note":                 stored.Note,
+		"expires_at":           expiresLabel,
+		"authelia_instance_id": stored.AutheliaInstanceID,
+		"authelia_groups":      stored.AutheliaGroups,
+		"recipient_email":      stored.RecipientEmail,
+		"email_sent":           emailSent,
+	}
+	if emailError != "" {
+		auditMeta["email_error"] = emailError
+	}
 	app.recordAudit(c, auditParams{
 		Action:     "invite.create",
 		EntityType: "invite",
 		EntityID:   auditEntityID(stored.ID),
 		Summary:    fmt.Sprintf("%s created invite code #%d", auditActorLabel(actor), stored.ID),
-		Metadata: map[string]any{
-			"note":                 stored.Note,
-			"expires_at":           expiresLabel,
-			"authelia_instance_id": stored.AutheliaInstanceID,
-			"authelia_groups":      stored.AutheliaGroups,
-		},
+		Metadata:   auditMeta,
 		Outcome:    "success",
 		HTTPStatus: http.StatusOK,
 	})
-	c.JSON(http.StatusOK, toInviteResponse(*stored, time.Now()))
+	resp := toInviteResponse(*stored, time.Now())
+	resp.EmailSent = emailSent
+	resp.EmailError = emailError
+	c.JSON(http.StatusOK, resp)
 }
 
 // ListInvites lists invite codes with derived status.
@@ -623,12 +664,16 @@ func (app *App) GetInviteInfo(c *gin.Context) {
 		c.JSON(status, gin.H{"valid": false, "error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
+	resp := gin.H{
 		"valid":                true,
 		"expires_at":           inv.ExpiresAt,
 		"authelia_instance_id": inv.AutheliaInstanceID,
 		"authelia_groups":      inv.AutheliaGroups,
-	})
+	}
+	if inv.RecipientEmail != "" {
+		resp["recipient_email"] = inv.RecipientEmail
+	}
+	c.JSON(http.StatusOK, resp)
 }
 
 // RegisterWithInvite is the public invite-code registration endpoint. It
@@ -659,6 +704,15 @@ func (app *App) RegisterWithInvite(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "password must be at least 8 characters"})
 		return
 	}
+	email := normalizeEmail(input.Email)
+	if email == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "email is required"})
+		return
+	}
+	if !isValidEmail(email) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid email address"})
+		return
+	}
 	inv, err := app.database.GetInviteCode(code)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -679,6 +733,19 @@ func (app *App) RegisterWithInvite(c *gin.Context) {
 			Actor:      &auditActor{ActorType: "anonymous", ActorUsername: username, AuthMethod: "password"},
 		})
 		c.JSON(status, gin.H{"error": err.Error()})
+		return
+	}
+	if inv.RecipientEmail != "" && !strings.EqualFold(strings.TrimSpace(inv.RecipientEmail), email) {
+		app.recordAudit(c, auditParams{
+			Action:     "auth.register.failure",
+			EntityType: "user",
+			Summary:    fmt.Sprintf("registration for %q rejected: email does not match invite recipient", username),
+			Metadata:   map[string]any{"reason": "email_mismatch", "username": username, "invite_id": inv.ID},
+			Outcome:    "failure",
+			HTTPStatus: http.StatusBadRequest,
+			Actor:      &auditActor{ActorType: "anonymous", ActorUsername: username, AuthMethod: "password"},
+		})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "email does not match invite recipient"})
 		return
 	}
 	if existing, err := app.database.GetAdminUser(username); err == nil && existing != nil {
@@ -724,8 +791,7 @@ func (app *App) RegisterWithInvite(c *gin.Context) {
 		return
 	}
 
-	email := strings.TrimSpace(input.Email)
-	userID, err := app.database.CreateUser(username, string(hash), email, false)
+	userID, err := app.database.CreateUnverifiedUser(username, string(hash), email, false)
 	if err != nil {
 		_ = app.database.ReleaseInviteCode(inv.ID)
 		c.JSON(http.StatusConflict, gin.H{"error": "username already exists"})
@@ -733,14 +799,10 @@ func (app *App) RegisterWithInvite(c *gin.Context) {
 	}
 
 	if inv.AutheliaInstanceID > 0 {
-		autheliaEmail := email
-		if autheliaEmail == "" {
-			autheliaEmail = username
-		}
 		_, aerr := authelia.CreateAutheliaUser(configPath, authelia.AutheliaUser{
 			Username:    username,
 			DisplayName: username,
-			Email:       autheliaEmail,
+			Email:       email,
 			Groups:      normalizeAutheliaGroups(inv.AutheliaGroups),
 		}, input.Password)
 		if aerr != nil {
@@ -770,15 +832,36 @@ func (app *App) RegisterWithInvite(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "account created but failed to create session"})
 		return
 	}
+	verSent, verErr := app.issueVerificationEmail(c.Request.Context(), userID, email, app.publicURL(c))
+	verMeta := map[string]any{
+		"username":                username,
+		"email":                   email,
+		"invite_id":               inv.ID,
+		"is_admin":                false,
+		"email_verified":          false,
+		"email_verification_sent": verSent,
+	}
+	if verErr != "" {
+		verMeta["email_verification_error"] = verErr
+	}
 	app.recordAudit(c, auditParams{
 		Action:     "auth.register.success",
 		EntityType: "user",
 		EntityID:   auditEntityID(userID),
 		Summary:    fmt.Sprintf("%s registered an account via invite", username),
-		Metadata:   map[string]any{"username": username, "email": email, "invite_id": inv.ID, "is_admin": false},
+		Metadata:   verMeta,
 		Outcome:    "success",
 		HTTPStatus: http.StatusOK,
 		Actor:      &auditActor{ActorType: "user", ActorID: auditEntityID(userID), ActorUsername: username, ActorRole: "user", AuthMethod: "password"},
 	})
-	c.JSON(http.StatusOK, gin.H{"status": "ok", "user_id": userID})
+	resp := gin.H{
+		"status":                  "ok",
+		"user_id":                 userID,
+		"email_verified":          false,
+		"email_verification_sent": verSent,
+	}
+	if verErr != "" {
+		resp["email_verification_error"] = verErr
+	}
+	c.JSON(http.StatusOK, resp)
 }

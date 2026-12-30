@@ -79,7 +79,41 @@ export function loadSettings(): void {
         if (notifyPersistent) notifyPersistent.checked = !!(s.notify_persistent);
         loadNotifyMissing();
         loadPushSettings(s);
+        loadEmailSettings(s);
     });
+}
+
+function loadEmailSettings(s: SettingsResponse): void {
+    setCheckboxValue('s-smtp-enabled', s.smtp_enabled);
+    setTextValue('s-smtp-host', s.smtp_host);
+    setTextValue('s-smtp-username', s.smtp_username);
+    setTextValue('s-smtp-from-email', s.smtp_from_email);
+    setTextValue('s-smtp-from-name', s.smtp_from_name);
+    setTextValue('s-smtp-public-url', s.public_url);
+
+    var port = document.getElementById('s-smtp-port') as HTMLInputElement | null;
+    if (port) port.value = String(s.smtp_port || 587);
+
+    var security = document.getElementById('s-smtp-security') as HTMLSelectElement | null;
+    if (security) {
+        var sec = s.smtp_security || 'starttls';
+        security.value = ['starttls', 'tls', 'none'].indexOf(sec) >= 0 ? sec : 'starttls';
+    }
+
+    // The password is write-only: never populate it from the API response.
+    var password = document.getElementById('s-smtp-password') as HTMLInputElement | null;
+    if (password) {
+        password.value = '';
+        password.placeholder = s.smtp_password_set
+            ? 'Leave blank to keep current (configured)'
+            : 'Leave blank to keep current';
+    }
+    var hint = document.getElementById('s-smtp-password-hint');
+    if (hint) {
+        hint.textContent = s.smtp_password_set
+            ? 'An SMTP password is already stored. Leave blank to keep it.'
+            : 'No SMTP password is stored yet.';
+    }
 }
 
 // loadPushSettings fills the "Push notifications" card. Secret fields are never
@@ -360,8 +394,19 @@ export function saveSettings(e: Event): void {
         web_push_subject: (document.getElementById('s-push-subject') as HTMLInputElement)?.value || '',
         fcm_enabled: (document.getElementById('s-push-fcm-enabled') as HTMLInputElement)?.checked || false,
         fcm_project_id: (document.getElementById('s-push-fcm-project') as HTMLInputElement)?.value || '',
-        fcm_android_channel_id: (document.getElementById('s-push-fcm-channel') as HTMLInputElement)?.value || ''
+        fcm_android_channel_id: (document.getElementById('s-push-fcm-channel') as HTMLInputElement)?.value || '',
+        smtp_enabled: (document.getElementById('s-smtp-enabled') as HTMLInputElement)?.checked || false,
+        smtp_host: (document.getElementById('s-smtp-host') as HTMLInputElement)?.value.trim() || '',
+        smtp_port: parseInt((document.getElementById('s-smtp-port') as HTMLInputElement)?.value || '587', 10) || 587,
+        smtp_security: (document.getElementById('s-smtp-security') as HTMLSelectElement)?.value || 'starttls',
+        smtp_username: (document.getElementById('s-smtp-username') as HTMLInputElement)?.value.trim() || '',
+        smtp_from_email: (document.getElementById('s-smtp-from-email') as HTMLInputElement)?.value.trim() || '',
+        smtp_from_name: (document.getElementById('s-smtp-from-name') as HTMLInputElement)?.value.trim() || '',
+        public_url: (document.getElementById('s-smtp-public-url') as HTMLInputElement)?.value.trim() || ''
     };
+    // SMTP password is write-only: leave it out unless the user typed a new one.
+    var smtpPassword = (document.getElementById('s-smtp-password') as HTMLInputElement)?.value || '';
+    if (smtpPassword && smtpPassword !== '****') payload.smtp_password = smtpPassword;
     // Only send the Gotify token when it has a value ("Leave blank to keep current").
     var gotifyToken = (document.getElementById('s-gotify-token') as HTMLInputElement)?.value || '';
     if (gotifyToken) payload.gotify_token = gotifyToken;
@@ -659,6 +704,28 @@ export function notifyTest(): void {
         })
         .catch(function(err: unknown) { if (err instanceof Error && err.message === 'not authenticated') return; toast('Test notification failed', 'error'); })
         .finally(function() { btn.disabled = false; });
+}
+
+export function sendTestEmail(): void {
+    var btn = document.getElementById('btn-smtp-test') as HTMLButtonElement | null;
+    if (btn) btn.disabled = true;
+    apiFetch('/api/email/test', { method: 'POST' })
+        .then(function(r) {
+            return r.json().then(function(d) { return { ok: r.ok, d: d as { status?: string; to?: string; error?: string } }; });
+        })
+        .then(function(res) {
+            if (!res.ok || (res.d && res.d.error)) {
+                toast((res.d && res.d.error) || 'Could not send test email', 'error');
+                return;
+            }
+            var to = res.d && res.d.to ? ' to ' + res.d.to : '';
+            toast('Test email sent' + to, 'success');
+        })
+        .catch(function(err: unknown) {
+            if (err instanceof Error && err.message === 'not authenticated') return;
+            toast('Failed to send test email', 'error');
+        })
+        .finally(function() { if (btn) btn.disabled = false; });
 }
 
 export function loadNotifyMissing(): void {

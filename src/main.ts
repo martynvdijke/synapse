@@ -12,7 +12,7 @@ import { setupLinkEditorListeners } from './linkEditor';
 import { installActions } from './actions';
 import { apiFetch, logout } from './api';
 import { showConfirmModal } from './modal';
-import { loadSettings, saveSettings, loadKumaInstances, showKumaInstanceForm, hideKumaInstanceForm, saveKumaInstance, loadNPMInstances, showNPMInstanceForm, hideNPMInstanceForm, saveNPMInstance, loadAutheliaInstances, showAutheliaInstanceForm, hideAutheliaInstanceForm, saveAutheliaInstance, scrollToSettingsSection } from './settings';
+import { loadSettings, saveSettings, sendTestEmail, loadKumaInstances, showKumaInstanceForm, hideKumaInstanceForm, saveKumaInstance, loadNPMInstances, showNPMInstanceForm, hideNPMInstanceForm, saveNPMInstance, loadAutheliaInstances, showAutheliaInstanceForm, hideAutheliaInstanceForm, saveAutheliaInstance, scrollToSettingsSection } from './settings';
 import { loadAutheliaInstanceSelector, loadAutheliaDashboard, loadAutheliaStatus, loadAutheliaAlerts, loadAutheliaTempAccess, resolveAlert, revokeTempAccess, runAutheliaSync, onInstanceSelectorChange, getSelectedInstanceId, addWhitelistIP } from './authelia';
 import { initAdminSettings, loadAdminSettings } from './admin';
 import { loadAlertRules, loadIncidents, saveAlertRule, resetAlertRuleForm } from './alerts';
@@ -69,6 +69,8 @@ if (btnWlSubmit) btnWlSubmit.addEventListener('click', addWhitelistIP);
 
 document.getElementById('btn-logout')!.addEventListener('click', logout);
 document.getElementById('settings-form')!.addEventListener('submit', saveSettings);
+var smtpTestBtn = document.getElementById('btn-smtp-test');
+if (smtpTestBtn) smtpTestBtn.addEventListener('click', sendTestEmail);
 
 // Kuma instance management
 document.getElementById('btn-kuma-add')!.addEventListener('click', function() { showKumaInstanceForm(null); });
