@@ -471,6 +471,9 @@
                         <option value="">All Instances</option>
                     </select>
                 </div>
+                <button type="button" class="btn btn-outline-primary btn-sm" data-action="open-settings-section" data-section="settings-users" title="Create users and invite codes in Settings">
+                    <svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg><span>Invite Codes</span>
+                </button>
                 <div id="auth-instance-error" class="text-danger small d-none"></div>
             </div>
 
@@ -935,6 +938,7 @@
                     </div>
                     <nav class="settings-nav" aria-label="Settings sections">
                         <button type="button" class="settings-nav-chip is-active" data-scroll-to="settings-instances" aria-current="true">Instances</button>
+                        <button type="button" class="settings-nav-chip" data-scroll-to="settings-users">Users &amp; Invite Codes</button>
                         <button type="button" class="settings-nav-chip" data-scroll-to="settings-docker">Docker</button>
                         <button type="button" class="settings-nav-chip" data-scroll-to="settings-display">Display &amp; API</button>
                         <button type="button" class="settings-nav-chip" data-scroll-to="settings-notifications">Notifications</button>

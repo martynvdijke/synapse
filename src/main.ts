@@ -12,7 +12,7 @@ import { setupLinkEditorListeners } from './linkEditor';
 import { installActions } from './actions';
 import { apiFetch, logout } from './api';
 import { showConfirmModal } from './modal';
-import { loadSettings, saveSettings, loadKumaInstances, showKumaInstanceForm, hideKumaInstanceForm, saveKumaInstance, loadNPMInstances, showNPMInstanceForm, hideNPMInstanceForm, saveNPMInstance, loadAutheliaInstances, showAutheliaInstanceForm, hideAutheliaInstanceForm, saveAutheliaInstance } from './settings';
+import { loadSettings, saveSettings, loadKumaInstances, showKumaInstanceForm, hideKumaInstanceForm, saveKumaInstance, loadNPMInstances, showNPMInstanceForm, hideNPMInstanceForm, saveNPMInstance, loadAutheliaInstances, showAutheliaInstanceForm, hideAutheliaInstanceForm, saveAutheliaInstance, scrollToSettingsSection } from './settings';
 import { loadAutheliaInstanceSelector, loadAutheliaDashboard, loadAutheliaStatus, loadAutheliaAlerts, loadAutheliaTempAccess, resolveAlert, revokeTempAccess, runAutheliaSync, onInstanceSelectorChange, getSelectedInstanceId, addWhitelistIP } from './authelia';
 import { initAdminSettings, loadAdminSettings } from './admin';
 import { loadAlertRules, loadIncidents, saveAlertRule, resetAlertRuleForm } from './alerts';
@@ -217,16 +217,7 @@ updateFreshnessLabel();
 document.querySelectorAll<HTMLElement>('[data-scroll-to]').forEach(function(chip) {
     chip.addEventListener('click', function() {
         var id = chip.getAttribute('data-scroll-to');
-        var target = id ? document.getElementById(id) : null;
-        if (!target) return;
-        var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-        target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-        document.querySelectorAll('.settings-nav-chip').forEach(function(c) {
-            c.classList.remove('is-active');
-            c.removeAttribute('aria-current');
-        });
-        chip.classList.add('is-active');
-        chip.setAttribute('aria-current', 'true');
+        if (id) scrollToSettingsSection(id);
     });
 });
 

@@ -3,7 +3,7 @@ import { openLinkEditorByIndex } from './linkEditor';
 import { toggleDockerDetail, loadDockerServices } from './docker';
 import { toggleNPMProxyDetail } from './npm';
 import { resumeKumaMonitorAction, pauseKumaMonitorAction, openMonitorEdit, loadMonitorStats } from './kuma';
-import { createToken, addNotifyChannel, notifyTest, loadNotifyMissing, copyTrmnlUrl, rotateToken, revokeToken, removeNotifyChannel, showKumaInstanceForm, testKumaInstance, deleteKumaInstance, showNPMInstanceForm, testNPMInstance, deleteNPMInstance, showAutheliaInstanceForm, testAutheliaInstance, deleteAutheliaInstance } from './settings';
+import { createToken, addNotifyChannel, notifyTest, loadNotifyMissing, copyTrmnlUrl, rotateToken, revokeToken, removeNotifyChannel, showKumaInstanceForm, testKumaInstance, deleteKumaInstance, showNPMInstanceForm, testNPMInstance, deleteNPMInstance, showAutheliaInstanceForm, testAutheliaInstance, deleteAutheliaInstance, openSettingsSection } from './settings';
 import { editAlertRule, deleteAlertRule, ackIncident, resolveIncident } from './alerts';
 import { resolveAlert, revokeTempAccess, removeWhitelistIP } from './authelia';
 import { toggleLogMeta } from './logs';
@@ -36,6 +36,7 @@ const ACTIONS: Record<string, (el: HTMLElement) => void> = {
     'test-authelia-instance': el => testAutheliaInstance(Number(el.dataset.id)),
     'delete-authelia-instance': el => deleteAutheliaInstance(Number(el.dataset.id), el.dataset.name || ''),
     'switch-tab': el => { const b = document.getElementById(el.dataset.tab || ''); if (b) b.click(); },
+    'open-settings-section': el => openSettingsSection(el.dataset.section || 'settings-users'),
     'open-link-editor': el => openLinkEditorByIndex(Number(el.dataset.idx)),
     'toggle-docker-detail': el => toggleDockerDetail(el),
     'retry-docker': () => loadDockerServices(),

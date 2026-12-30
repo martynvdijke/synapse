@@ -4,6 +4,37 @@ import { esc, apiFetch, getJSON } from './api';
 import { toast } from './toast';
 import { showConfirmModal, showSecretModal } from './modal';
 
+export function scrollToSettingsSection(sectionId: string): void {
+    var target = document.getElementById(sectionId);
+    if (!target) return;
+    var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    document.querySelectorAll<HTMLElement>('.settings-nav-chip').forEach(function(c) {
+        var active = c.getAttribute('data-scroll-to') === sectionId;
+        c.classList.toggle('is-active', active);
+        if (active) c.setAttribute('aria-current', 'true');
+        else c.removeAttribute('aria-current');
+    });
+}
+
+export function openSettingsSection(sectionId: string): void {
+    var tabBtn = document.getElementById('tab-btn-settings') as HTMLElement | null;
+    var pane = document.getElementById('tab-settings');
+    var alreadyActive = !!pane && pane.classList.contains('active') && pane.classList.contains('show');
+    if (!tabBtn || alreadyActive) {
+        scrollToSettingsSection(sectionId);
+        return;
+    }
+    var btn = tabBtn;
+    var onShown = function() {
+        btn.removeEventListener('shown.bs.tab', onShown);
+        scrollToSettingsSection(sectionId);
+    };
+    btn.addEventListener('shown.bs.tab', onShown);
+    var tab = bootstrap.Tab.getInstance(btn) || new bootstrap.Tab(btn);
+    tab.show();
+}
+
 export function loadSettings(): void {
     getJSON<SettingsResponse>('/api/settings').then(function(s) {
         (document.getElementById('s-compose-path') as HTMLInputElement).value = (s.compose_path as string) || '';
